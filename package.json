@@ -1,0 +1,20 @@
+{
+  "name": "polyclass",
+  "private": true,
+  "version": "0.1.0",
+  "description": "One class. Every language. Live translation for the classroom, on Twilio Voice.",
+  "license": "Apache-2.0",
+  "engines": {
+    "node": ">=22"
+  },
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "npm run dev -w @polyclass/web",
+    "dev:media": "npm run dev -w @polyclass/media",
+    "test": "npm run test -w @polyclass/shared && npm run test -w @polyclass/media",
+    "typecheck": "npm run typecheck -w @polyclass/shared && npm run typecheck -w @polyclass/media && npm run typecheck -w @polyclass/web"
+  }
+}
