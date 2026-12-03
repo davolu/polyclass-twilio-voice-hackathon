@@ -5,6 +5,7 @@ import Link from "next/link";
 import { LanguageChips } from "./LanguageChips";
 import { Waveform } from "./Waveform";
 import { SAMPLE_CLASS_TITLE } from "@polyclass/shared";
+import { PUBLIC_PHONE } from "@/lib/room";
 import { useDesk } from "@/lib/use-desk";
 
 export function Studio() {
@@ -57,6 +58,7 @@ export function Studio() {
       <ModeBanner mode={desk.mode} source={desk.source} />
       {desk.error ? <p className="error">{desk.error}</p> : null}
       {desk.phase === "idle" ? (
+        <>
         <section className="hero">
           <p className="eyebrow">ONE CLASS · EVERY LANGUAGE</p>
           <h1>Teach once. Every student hears you live, in their own language, in your own voice.</h1>
@@ -95,6 +97,8 @@ export function Studio() {
           </form>
           <p className="note">Press Go live and start speaking. Listeners hear you in about two seconds.</p>
         </section>
+        <TwilioStrip />
+        </>
       ) : (
         <>
           <div className="live-row">
@@ -193,6 +197,44 @@ export function Studio() {
         </>
       )}
     </>
+  );
+}
+
+function formatDialIn(raw: string): string {
+  const digits = raw.replace(/\D/g, "");
+  if (digits.length === 11 && digits.startsWith("1")) {
+    return `+1 ${digits.slice(1, 4)} ${digits.slice(4, 7)} ${digits.slice(7)}`;
+  }
+  return "+1 226 782 0646";
+}
+
+function TwilioStrip() {
+  const dialIn = formatDialIn(PUBLIC_PHONE);
+  const tel = `+${dialIn.replace(/\D/g, "")}`;
+  return (
+    <section className="twilio-strip" aria-label="Powered by Twilio">
+      <h2>Powered by Twilio</h2>
+      <ul>
+        <li>
+          <strong>Twilio Voice</strong>
+          <span>
+            Phone dial-in <a href={`tel:${tel}`}>{dialIn}</a>
+          </span>
+        </li>
+        <li>
+          <strong>Twilio Media Streams</strong>
+          <span>Live audio to every listener</span>
+        </li>
+        <li>
+          <strong>Twilio Voice JavaScript SDK</strong>
+          <span>Join from the browser</span>
+        </li>
+        <li>
+          <strong>Twilio SMS</strong>
+          <span>A recap text in the student's language when class ends</span>
+        </li>
+      </ul>
+    </section>
   );
 }
 
