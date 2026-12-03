@@ -124,12 +124,6 @@ button, input { font: inherit; color: inherit; }
   letter-spacing: -0.01em;
 }
 
-.site-footer .site-footer-sub {
-  margin-top: 6px;
-  font-size: 0.86rem;
-  line-height: 1.5;
-}
-
 .site-footer a {
   display: inline-block;
   margin-top: 10px;
