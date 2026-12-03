@@ -31,6 +31,7 @@ export class LecturePipeline {
   private stt: ReturnType<SttProvider["open"]> | null = null;
   private chain: Promise<void> = Promise.resolve();
   private readonly cursor = new UtteranceCursor();
+  private pause: ReturnType<typeof setTimeout> | null = null;
 
   constructor(private readonly deps: PipelineDeps) {}
 
@@ -62,13 +63,20 @@ export class LecturePipeline {
   }
 
   close(): void {
+    if (this.pause) clearTimeout(this.pause);
     this.stt?.close();
     this.stt = null;
   }
 
-  /** Partials are captions only. They never start a translation or a voice. */
+  /**
+   * Partials are captions only. After the teacher pauses, one commit asks
+   * Scribe for a finalized segment. That segment is the only thing spoken.
+   */
   private onPartial(text: string): void {
     this.deps.onPartial(text);
+    if (this.pause) clearTimeout(this.pause);
+    if (!text.trim()) return;
+    this.pause = setTimeout(() => this.stt?.commit(), 1100);
   }
 
   private onCommitted(text: string, languageCode?: string): void {

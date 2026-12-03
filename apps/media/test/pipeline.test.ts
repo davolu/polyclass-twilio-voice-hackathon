@@ -52,8 +52,9 @@ describe("lecture pipeline", () => {
     const sentence = "Bees visit flowers and collect a sweet liquid called nectar.";
     stt.partial(sentence);
     stt.partial("many, many, many");
-    assert.equal(stt.commits, 0);
     assert.equal(lines.length, 0);
+    await new Promise((resolve) => setTimeout(resolve, 1200));
+    assert.equal(stt.commits, 1);
     stt.committed(sentence);
     await pipeline.idle();
     stt.committed(sentence);
