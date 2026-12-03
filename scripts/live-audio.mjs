@@ -15,65 +15,117 @@ for (let i = 2; i < process.argv.length; i += 2) {
 }
 const url = args.get("--url") || process.env.MEDIA_WS_URL;
 const wavPath = args.get("--wav");
+const frenchWav = args.get("--wav-fr");
+const listeners = (args.get("--listeners") || "fr,es,yo").split(",").map((item) => item.trim()).filter(Boolean);
 if (!url || !wavPath) {
-  console.error("Usage: node scripts/live-audio.mjs --url wss://host/ws/ui --wav speech.wav");
+  console.error("Usage: node scripts/live-audio.mjs --url wss://host/ws/ui --wav speech.wav [--wav-fr french.wav] [--listeners fr,es,yo]");
   process.exit(1);
 }
 
-const wav = readWav(wavPath);
-console.log(JSON.stringify({ event: "wav", sampleRate: wav.sampleRate, samples: wav.pcm.length }));
-
-const teacher = new WebSocket(url, { headers: { Origin: "https://polyclass.vercel.app" } });
-const teacherEvents = [];
-teacher.on("message", (data) => teacherEvents.push(JSON.parse(data.toString())));
-await opened(teacher);
-await waitFor(teacherEvents, (event) => event.type === "ready", 8000);
-teacher.send(JSON.stringify({ type: "start", title: "How Bees Make Honey" }));
-const started = await waitFor(teacherEvents, (event) => event.type === "snapshot", 8000);
-const code = started.snapshot.code;
-console.log(JSON.stringify({ event: "class", code }));
-
-const student = new WebSocket(url, { headers: { Origin: "https://polyclass.vercel.app" } });
-const studentEvents = [];
-student.on("message", (data) => studentEvents.push(JSON.parse(data.toString())));
-await opened(student);
-student.send(JSON.stringify({ type: "listen", code, language: "fr" }));
-await waitFor(studentEvents, (event) => event.type === "snapshot", 8000);
-
-const frame = Math.floor(wav.sampleRate / 10);
-for (let offset = 0; offset < wav.pcm.length; offset += frame) {
-  const slice = wav.pcm.subarray(offset, Math.min(wav.pcm.length, offset + frame));
-  const bytes = Buffer.from(slice.buffer, slice.byteOffset, slice.byteLength);
-  teacher.send(JSON.stringify({ type: "audio", pcm16: bytes.toString("base64"), sampleRate: wav.sampleRate }));
-  await new Promise((resolve) => setTimeout(resolve, 100));
+const englishCase = await runCase({
+  url,
+  wav: readWav(wavPath),
+  listeners,
+  label: "english-teacher",
+});
+let frenchCase = { ok: true, problems: [] };
+if (frenchWav) {
+  frenchCase = await runCase({
+    url,
+    wav: readWav(frenchWav),
+    listeners: ["en"],
+    label: "french-teacher",
+    allowEnglish: true,
+  });
 }
-console.log(JSON.stringify({ event: "audio_sent", samples: wav.pcm.length }));
+if (!englishCase.ok || !frenchCase.ok) process.exit(1);
 
-const deadline = Date.now() + 25000;
-let audio = null;
-let failure = null;
-while (Date.now() < deadline) {
-  failure =
-    teacherEvents.find((event) => event.type === "error") ||
-    studentEvents.find((event) => event.type === "error") ||
-    null;
-  audio = studentEvents.find((event) => event.type === "audio") || null;
-  if (failure || audio) break;
-  await new Promise((resolve) => setTimeout(resolve, 50));
+async function runCase({ url: socketUrl, wav, listeners: languages, label, allowEnglish = false }) {
+  console.log(JSON.stringify({ event: "wav", label, sampleRate: wav.sampleRate, samples: wav.pcm.length, listeners: languages }));
+  const teacher = new WebSocket(socketUrl, { headers: { Origin: "https://polyclass.vercel.app" } });
+  const teacherEvents = [];
+  teacher.on("message", (data) => teacherEvents.push(JSON.parse(data.toString())));
+  await opened(teacher);
+  await waitFor(teacherEvents, (event) => event.type === "ready", 8000);
+  teacher.send(JSON.stringify({ type: "start", title: "How Bees Make Honey" }));
+  const started = await waitFor(teacherEvents, (event) => event.type === "snapshot", 8000);
+  const code = started.snapshot.code;
+  const students = [];
+  for (const language of languages) {
+    const student = new WebSocket(socketUrl, { headers: { Origin: "https://polyclass.vercel.app" } });
+    const events = [];
+    student.on("message", (data) => events.push(JSON.parse(data.toString())));
+    await opened(student);
+    student.send(JSON.stringify({ type: "listen", code, language }));
+    await waitFor(events, (event) => event.type === "snapshot" || event.type === "error", 8000);
+    students.push({ language, student, events });
+  }
+  const frame = Math.floor(wav.sampleRate / 10);
+  for (let offset = 0; offset < wav.pcm.length; offset += frame) {
+    const slice = wav.pcm.subarray(offset, Math.min(wav.pcm.length, offset + frame));
+    const bytes = Buffer.from(slice.buffer, slice.byteOffset, slice.byteLength);
+    teacher.send(JSON.stringify({ type: "audio", pcm16: bytes.toString("base64"), sampleRate: wav.sampleRate }));
+    await new Promise((resolve) => setTimeout(resolve, 80));
+  }
+  const deadline = Date.now() + 35000;
+  let lastGrowth = Date.now();
+  let seen = 0;
+  const problems = [];
+  while (Date.now() < deadline) {
+    const failure = teacherEvents.find((event) => event.type === "error");
+    if (failure) problems.push(`teacher:${failure.message}`);
+    let count = 0;
+    for (const item of students) {
+      const studentError = item.events.find((event) => event.type === "error");
+      if (studentError) problems.push(`${item.language}:${studentError.message}`);
+      count += item.events.filter((event) => event.type === "line").length;
+    }
+    if (problems.length > 0) break;
+    if (count !== seen) {
+      seen = count;
+      lastGrowth = Date.now();
+    }
+    const everyoneSpoke = students.every((item) => item.events.some((event) => event.type === "line" && event.type !== "x"));
+    if (everyoneSpoke && seen > 0 && Date.now() - lastGrowth > 5000) break;
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
+  const report = {};
+  for (const item of students) {
+    const lines = item.events
+      .filter((event) => event.type === "line")
+      .map((event) => String(event.line.translations[item.language] || "").trim())
+      .filter(Boolean);
+    const audioBytes = item.events.filter((event) => event.type === "audio").reduce((sum, event) => sum + event.pcm16.length, 0);
+    const folded = lines.map((line) => line.toLowerCase().replace(/\s+/g, " ").trim());
+    for (let i = 0; i < folded.length; i += 1) {
+      if (/ready to translate|here is the translation|i'm ready|i am ready|translation:/.test(folded[i])) {
+        problems.push(`${item.language}:meta:${lines[i]}`);
+      }
+      if (!allowEnglish && item.language !== "en" && isEnglishMeta(lines[i])) problems.push(`${item.language}:english:${lines[i]}`);
+      for (let j = 0; j < i; j += 1) {
+        if (folded[i] === folded[j]) problems.push(`${item.language}:duplicate:${lines[i]}`);
+        if (folded[j].length > 12 && folded[i].includes(folded[j])) problems.push(`${item.language}:echo:${lines[j]}`);
+      }
+    }
+    if (lines.length === 0 || audioBytes === 0) problems.push(`${item.language}:missing`);
+    report[item.language] = { sentences: lines, audioBytes };
+    item.student.close();
+  }
+  teacher.send(JSON.stringify({ type: "end" }));
+  await waitFor(teacherEvents, (event) => event.type === "ended" || event.type === "error", 8000).catch(() => undefined);
+  teacher.close();
+  console.log(JSON.stringify({ event: "result", label, report, problems }));
+  return { ok: problems.length === 0, problems };
 }
-const line = studentEvents.find((event) => event.type === "line");
-console.log(
-  JSON.stringify({
-    event: "result",
-    audioBytes: audio ? audio.pcm16.length : 0,
-    french: line?.type === "line" ? line.line.translations.fr : undefined,
-    error: failure?.message,
-  }),
-);
-teacher.send(JSON.stringify({ type: "end" }));
-teacher.close();
-student.close();
-if (failure || !audio) process.exit(1);
+
+function isEnglishMeta(text) {
+  const words = text.toLowerCase().split(/[^a-z']+/).filter(Boolean);
+  if (words.length === 0) return false;
+  const stops = new Set(["the", "a", "to", "of", "and", "is", "i", "you", "ready", "translate", "translation", "here", "sure"]);
+  const english = words.filter((word) => stops.has(word)).length;
+  const french = /[àâçéèêëîïôùûüœ]|\b(les|des|une|est|fleurs|miel|abeilles|nectar|ruche)\b/i.test(text);
+  return english / words.length >= 0.5 && !french;
+}
 
 function readWav(path) {
   const file = readFileSync(path);

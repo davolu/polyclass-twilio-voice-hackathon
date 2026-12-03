@@ -35,7 +35,7 @@ export function JoinRoom({ code }: { code?: string }) {
     if (!language || !matches) return;
     desk.listen(language, phone || undefined);
     let cancelled = false;
-    if (desk.mode === "live" && desk.code) {
+    if (desk.mode === "live" && desk.source !== "media" && desk.code) {
       void connectBrowserCall({
         role: "student",
         classCode: desk.code,

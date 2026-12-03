@@ -83,7 +83,7 @@ describe("Anthropic Messages API", () => {
       }) as typeof fetch,
     });
 
-    const text = await translator.translate("Hello.", "en", "fr");
+    const text = await translator.translate("Hello everyone in class.", "en", "fr");
     assert.equal(text, "Bonjour.");
     assert.equal(seenUrl, "https://api.anthropic.com/v1/messages");
     assert.equal(seenKey, "sk-ant-test");

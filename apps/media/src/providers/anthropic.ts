@@ -1,3 +1,5 @@
+import { isSpeakable } from "../utterance.js";
+import { sanitizeTranslation } from "../translation-guard.js";
 import type { Translator } from "./types.js";
 import { summarySystem, translationSystem } from "./llm.js";
 
@@ -30,12 +32,16 @@ export class AnthropicTranslator implements Translator {
     },
   ) {}
 
-  translate(text: string, source: string, target: string): Promise<string> {
-    return this.complete(translationSystem(source, target), text);
+  async translate(text: string, source: string, target: string): Promise<string> {
+    if (!isSpeakable(text)) return "";
+    const raw = await this.complete(translationSystem(source, target), text);
+    return sanitizeTranslation(source, target, raw);
   }
 
-  summarize(transcript: string, language: string): Promise<string> {
-    return this.complete(summarySystem(language), transcript || "The class just ended.");
+  async summarize(transcript: string, language: string): Promise<string> {
+    const text = await this.complete(summarySystem(language), transcript || "The class just ended.");
+    if (!text) throw new Error("Anthropic returned an empty completion");
+    return text;
   }
 
   private async complete(system: string, user: string): Promise<string> {
@@ -60,9 +66,7 @@ export class AnthropicTranslator implements Translator {
       throw new Error(`Anthropic ${response.status}: ${detail.slice(0, 280)}`);
     }
     if (!response.body) throw new Error("Anthropic returned an empty stream");
-    const text = (await readAnthropicStream(response.body)).trim();
-    if (!text) throw new Error("Anthropic returned an empty completion");
-    return text;
+    return (await readAnthropicStream(response.body)).trim();
   }
 }
 

@@ -1,7 +1,8 @@
 export type SttHandlers = {
+  /** BCP-47 or ISO code. Use "auto" so Scribe detects the teacher's language. */
   language: string;
-  onPartial: (text: string) => void;
-  onCommitted: (text: string) => void;
+  onPartial: (text: string, languageCode?: string) => void;
+  onCommitted: (text: string, languageCode?: string) => void;
   onError?: (error: Error) => void;
 };
 

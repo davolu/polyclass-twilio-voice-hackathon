@@ -6,6 +6,7 @@ import type { SttHandlers, SttProvider, SttSession } from "./types.js";
 type ScribeMessage = {
   message_type?: string;
   text?: string;
+  language_code?: string;
   error?: string;
   message?: string;
 };
@@ -24,8 +25,11 @@ export class ElevenLabsStt implements SttProvider {
   open(handlers: SttHandlers): SttSession {
     const url = new URL(SCRIBE_REALTIME_URL);
     url.searchParams.set("model_id", this.options.model);
-    url.searchParams.set("language_code", handlers.language);
+    url.searchParams.set("include_language_detection", "true");
     url.searchParams.set("commit_strategy", "manual");
+    if (handlers.language && handlers.language !== "auto") {
+      url.searchParams.set("language_code", handlers.language);
+    }
     const ws = new WebSocket(url, { headers: { "xi-api-key": this.options.apiKey } });
     let open = false;
     const queued: string[] = [];
@@ -48,12 +52,16 @@ export class ElevenLabsStt implements SttProvider {
       } catch {
         return;
       }
-      if (message.message_type === "partial_transcript" && message.text) handlers.onPartial(message.text);
+      if (message.message_type === "partial_transcript" && message.text) {
+        handlers.onPartial(message.text, message.language_code);
+      }
       if (
-        (message.message_type === "committed_transcript" || message.message_type === "final_transcript") &&
+        (message.message_type === "committed_transcript" ||
+          message.message_type === "final_transcript" ||
+          message.message_type === "committed_transcript_with_timestamps") &&
         message.text
       ) {
-        handlers.onCommitted(message.text);
+        handlers.onCommitted(message.text, message.language_code);
       }
       if (message.message_type === "error" || message.message_type === "auth_error" || message.error) {
         const detail = message.error || message.message || message.message_type || "Scribe error";

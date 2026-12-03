@@ -1,4 +1,6 @@
 import { isLanguageCode, languageByCode } from "@polyclass/shared";
+import { isSpeakable } from "../utterance.js";
+import { sanitizeTranslation } from "../translation-guard.js";
 import type { Translator } from "./types.js";
 
 type ChatMessage = { role: "system" | "user"; content: string };
@@ -22,11 +24,13 @@ export class OpenAiCompatibleTranslator implements Translator {
     },
   ) {}
 
-  translate(text: string, source: string, target: string): Promise<string> {
-    return this.complete([
+  async translate(text: string, source: string, target: string): Promise<string> {
+    if (!isSpeakable(text)) return "";
+    const raw = await this.complete([
       { role: "system", content: translationSystem(source, target) },
       { role: "user", content: text },
     ]);
+    return sanitizeTranslation(source, target, raw);
   }
 
   summarize(transcript: string, language: string): Promise<string> {
@@ -66,7 +70,12 @@ export function label(code: string): string {
 }
 
 export function translationSystem(source: string, target: string): string {
-  return `You translate live classroom speech from ${label(source)} to ${label(target)}. Return only the words a teacher would speak. Keep names, numbers, and tone. Do not add quotes, labels, or notes.`;
+  return [
+    `Translate the user's classroom speech from ${label(source)} into ${label(target)}.`,
+    "Output ONLY the translation in the target language.",
+    "No preamble, no English, no commentary, no quotes, and no labels.",
+    "If there is nothing to translate, output an empty string.",
+  ].join(" ");
 }
 
 export function summarySystem(language: string): string {
