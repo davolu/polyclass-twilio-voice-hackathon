@@ -26,7 +26,7 @@ English is a passthrough of the teacher's audio. The other languages are synthes
 - `apps/media` is a Node WebSocket server on Railway. Vercel cannot hold the media socket, so the audio path lives here.
 - Phone calls start on Twilio Conversation Relay, which greets the caller and takes a language by voice or DTMF. The call is then handed to a bidirectional Media Stream for the lesson.
 - Browser calls use a TwiML App and the Voice JavaScript SDK, and land on the same stream.
-- Speech to text is ElevenLabs Scribe realtime. Translation is an OpenAI-compatible chat completion, Gemini by default. Speech synthesis is the ElevenLabs Text to Dialogue WebSocket, one socket per language room, flushed on every clause.
+- Speech to text is ElevenLabs Scribe realtime. Translation and recaps use Anthropic's Messages API (Claude Haiku 4.5, streamed). Gemini and OpenAI-compatible chat completions stay available. Speech synthesis is the ElevenLabs Text to Dialogue WebSocket, one socket per language room, flushed on every clause.
 - A mock mode runs the whole UI and the same pipeline interfaces with no API keys, so the project can be opened and judged before secrets are filled in.
 
 ## Twilio products

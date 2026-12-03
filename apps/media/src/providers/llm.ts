@@ -23,23 +23,15 @@ export class OpenAiCompatibleTranslator implements Translator {
   ) {}
 
   translate(text: string, source: string, target: string): Promise<string> {
-    const sourceName = label(source);
-    const targetName = label(target);
     return this.complete([
-      {
-        role: "system",
-        content: `You translate live classroom speech from ${sourceName} to ${targetName}. Return only the words a teacher would speak. Keep names, numbers, and tone. Do not add quotes, labels, or notes.`,
-      },
+      { role: "system", content: translationSystem(source, target) },
       { role: "user", content: text },
     ]);
   }
 
   summarize(transcript: string, language: string): Promise<string> {
     return this.complete([
-      {
-        role: "system",
-        content: `Write a class recap in ${label(language)}. Two short sentences, then three key points on separate lines starting with a hyphen. Plain text, under 420 characters. No title.`,
-      },
+      { role: "system", content: summarySystem(language) },
       { role: "user", content: transcript || "The class just ended." },
     ]);
   }
@@ -69,6 +61,14 @@ export class OpenAiCompatibleTranslator implements Translator {
   }
 }
 
-function label(code: string): string {
+export function label(code: string): string {
   return isLanguageCode(code) ? languageByCode(code).name : code;
+}
+
+export function translationSystem(source: string, target: string): string {
+  return `You translate live classroom speech from ${label(source)} to ${label(target)}. Return only the words a teacher would speak. Keep names, numbers, and tone. Do not add quotes, labels, or notes.`;
+}
+
+export function summarySystem(language: string): string {
+  return `Write a class recap in ${label(language)}. Two short sentences, then three key points on separate lines starting with a hyphen. Plain text, under 420 characters. No title.`;
 }

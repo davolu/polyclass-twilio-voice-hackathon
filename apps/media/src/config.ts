@@ -1,5 +1,7 @@
 export type Mode = "mock" | "live";
 
+export type LlmProvider = "anthropic" | "gemini" | "openai";
+
 export type MediaConfig = {
   mode: Mode;
   port: number;
@@ -10,6 +12,7 @@ export type MediaConfig = {
   sttModel: string;
   ttsModel: string;
   yorubaTtsModel: string;
+  llmProvider: LlmProvider;
   llmApiKey: string;
   llmBaseUrl: string;
   llmModel: string;
@@ -30,12 +33,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): MediaConfig {
   const mode: Mode = env.POLYCLASS_MODE === "live" ? "live" : "mock";
   const port = Number(env.PORT ?? 8787);
   const publicBaseUrl = trim(env.PUBLIC_BASE_URL) || `http://localhost:${port}`;
-  const llmKey = trim(env.LLM_API_KEY) || trim(env.GEMINI_API_KEY) || trim(env.OPENAI_API_KEY);
-  const provider = trim(env.LLM_PROVIDER) || "gemini";
-  const defaultBase =
-    provider === "openai"
-      ? "https://api.openai.com/v1/"
-      : "https://generativelanguage.googleapis.com/v1beta/openai/";
+  const llmProvider = resolveLlmProvider(env);
   return {
     mode,
     port,
@@ -46,9 +44,10 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): MediaConfig {
     sttModel: trim(env.ELEVENLABS_STT_MODEL) || "scribe_v2_realtime",
     ttsModel: trim(env.ELEVENLABS_TTS_MODEL) || "eleven_v4_turbo",
     yorubaTtsModel: trim(env.ELEVENLABS_TTS_MODEL_YORUBA) || "eleven_v3_conversational",
-    llmApiKey: llmKey,
-    llmBaseUrl: trim(env.LLM_BASE_URL) || defaultBase,
-    llmModel: trim(env.LLM_MODEL) || (provider === "openai" ? "gpt-4o-mini" : "gemini-2.5-flash"),
+    llmProvider,
+    llmApiKey: llmKeyFor(llmProvider, env),
+    llmBaseUrl: llmBaseUrlFor(llmProvider, env),
+    llmModel: trim(env.LLM_MODEL) || defaultLlmModel(llmProvider),
     twilio: {
       accountSid: trim(env.TWILIO_ACCOUNT_SID),
       authToken: trim(env.TWILIO_AUTH_TOKEN),
@@ -63,7 +62,7 @@ export function missingLiveEnv(config: MediaConfig): string[] {
   const missing: string[] = [];
   if (!config.elevenKey) missing.push("ELEVENLABS_API_KEY");
   if (!config.voiceId) missing.push("ELEVENLABS_VOICE_ID");
-  if (!config.llmApiKey) missing.push("LLM_API_KEY or GEMINI_API_KEY");
+  if (!config.llmApiKey) missing.push(requiredLlmKey(config.llmProvider));
   if (!config.twilio.accountSid) missing.push("TWILIO_ACCOUNT_SID");
   if (!config.twilio.authToken) missing.push("TWILIO_AUTH_TOKEN");
   if (!config.twilio.number) missing.push("TWILIO_NUMBER");
@@ -75,4 +74,41 @@ export function missingLiveEnv(config: MediaConfig): string[] {
 
 export function wsBase(config: MediaConfig): string {
   return config.publicBaseUrl.replace(/^http/, "ws");
+}
+
+/**
+ * An explicit LLM_PROVIDER wins. With no provider set, an Anthropic key selects
+ * Claude. Otherwise the classroom stays on Gemini's OpenAI-compatible endpoint.
+ */
+export function resolveLlmProvider(env: NodeJS.ProcessEnv): LlmProvider {
+  const explicit = trim(env.LLM_PROVIDER).toLowerCase();
+  if (explicit === "anthropic" || explicit === "gemini" || explicit === "openai") return explicit;
+  if (trim(env.ANTHROPIC_API_KEY)) return "anthropic";
+  return "gemini";
+}
+
+export function defaultLlmModel(provider: LlmProvider): string {
+  if (provider === "anthropic") return "claude-haiku-4-5";
+  if (provider === "openai") return "gpt-4o-mini";
+  return "gemini-2.5-flash";
+}
+
+export function requiredLlmKey(provider: LlmProvider): string {
+  if (provider === "anthropic") return "ANTHROPIC_API_KEY";
+  if (provider === "openai") return "OPENAI_API_KEY or LLM_API_KEY";
+  return "GEMINI_API_KEY or LLM_API_KEY";
+}
+
+function llmKeyFor(provider: LlmProvider, env: NodeJS.ProcessEnv): string {
+  if (provider === "anthropic") return trim(env.ANTHROPIC_API_KEY);
+  if (provider === "openai") return trim(env.OPENAI_API_KEY) || trim(env.LLM_API_KEY);
+  return trim(env.GEMINI_API_KEY) || trim(env.LLM_API_KEY);
+}
+
+function llmBaseUrlFor(provider: LlmProvider, env: NodeJS.ProcessEnv): string {
+  const configured = trim(env.LLM_BASE_URL);
+  if (provider === "anthropic") return (configured || "https://api.anthropic.com").replace(/\/$/, "");
+  if (configured) return configured;
+  if (provider === "openai") return "https://api.openai.com/v1/";
+  return "https://generativelanguage.googleapis.com/v1beta/openai/";
 }

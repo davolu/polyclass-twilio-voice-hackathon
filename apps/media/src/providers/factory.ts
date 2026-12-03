@@ -1,9 +1,25 @@
 import type { MediaConfig } from "../config.js";
+import { AnthropicTranslator } from "./anthropic.js";
 import { ElevenLabsStt } from "./elevenlabs-stt.js";
 import { ElevenLabsTts } from "./elevenlabs-tts.js";
 import { OpenAiCompatibleTranslator } from "./llm.js";
 import { MockStt, MockTranslator, MockTts } from "./mock.js";
 import type { SttProvider, Translator, TtsProvider } from "./types.js";
+
+export function createTranslator(config: MediaConfig): Translator {
+  if (config.llmProvider === "anthropic") {
+    return new AnthropicTranslator({
+      apiKey: config.llmApiKey,
+      model: config.llmModel,
+      baseUrl: config.llmBaseUrl,
+    });
+  }
+  return new OpenAiCompatibleTranslator({
+    apiKey: config.llmApiKey,
+    baseUrl: config.llmBaseUrl,
+    model: config.llmModel,
+  });
+}
 
 export type Providers = {
   stt: SttProvider;
@@ -26,10 +42,6 @@ export function createProviders(config: MediaConfig): Providers {
       defaultModel: config.ttsModel,
       yorubaModel: config.yorubaTtsModel,
     }),
-    translator: new OpenAiCompatibleTranslator({
-      apiKey: config.llmApiKey,
-      baseUrl: config.llmBaseUrl,
-      model: config.llmModel,
-    }),
+    translator: createTranslator(config),
   };
 }

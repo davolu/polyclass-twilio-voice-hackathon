@@ -35,7 +35,7 @@ flowchart LR
   twilio -->|"Media Streams μ-law"| media
   web["Next.js on Vercel"] -->|"Voice SDK token, captions"| media
   media -->|"Scribe realtime"| el["ElevenLabs"]
-  media -->|"clause translation"| llm["Gemini or any OpenAI-compatible LLM"]
+  media -->|"clause translation"| llm["Anthropic, or Gemini or OpenAI"]
   media -->|"v4 Turbo, v3 Conversational for Yoruba"| el
   media -->|"fan-out per language room"| student
   media -->|"SMS recap"| student
@@ -47,6 +47,7 @@ Speech models, checked against the ElevenLabs model list:
 
 - Speech to text: `scribe_v2_realtime` (Scribe realtime). `scribe_v3_live` is the documented successor and can be selected with `ELEVENLABS_STT_MODEL`.
 - Speech synthesis: `eleven_v4_turbo` for English, French, Spanish, Hausa, and Swahili. Yoruba is on the Eleven v3 list and not on the published v4 list, so Yoruba uses `eleven_v3_conversational`.
+- Translation and recaps: Anthropic Messages API, streaming, model `claude-haiku-4-5` (the alias of the pinned snapshot `claude-haiku-4-5-20251001`). Gemini and any OpenAI-compatible chat API remain available.
 
 ## Mock mode
 
@@ -90,7 +91,7 @@ npm run typecheck
 
 `railway.toml` at the repo root starts `npm run start -w @polyclass/media` and checks `/health`.
 
-Set `POLYCLASS_MODE=live`, `PUBLIC_BASE_URL` to the Railway `https` origin, `WEB_ORIGIN` to the Vercel origin, and the ElevenLabs, LLM, and Twilio secrets from `.env.example`. The process listens on `PORT`.
+Set `POLYCLASS_MODE=live`, `PUBLIC_BASE_URL` to the Railway `https` origin, `WEB_ORIGIN` to the Vercel origin, and the ElevenLabs, Anthropic, and Twilio secrets from `.env.example`. The process listens on `PORT`. Live mode requires `ANTHROPIC_API_KEY` when Anthropic is selected, `GEMINI_API_KEY` or `LLM_API_KEY` for Gemini, and `OPENAI_API_KEY` or `LLM_API_KEY` for OpenAI.
 
 ## Twilio console setup
 
@@ -101,7 +102,7 @@ Do this once, before a live demo.
 3. **TwiML App.** Create a TwiML App. Voice request URL: `https://<railway-host>/twiml/client`, method POST. Copy the App SID into `TWIML_APP_SID`. Browser calls use this app. Phone calls use the number webhook from step 2, because those calls start in Conversation Relay and only then hand off to a Media Stream.
 4. **API key.** Create a standard API key. `TWILIO_API_KEY` is the SID, `TWILIO_API_SECRET` is the secret. `TWILIO_ACCOUNT_SID` and `TWILIO_AUTH_TOKEN` come from the account dashboard. The auth token is used for SMS, the outbound "call me" trigger, and webhook signature checks. Live mode rejects Twilio webhooks whose signature does not match.
 5. **ElevenLabs.** Create an Instant Voice Clone and put its id in `ELEVENLABS_VOICE_ID`. Put the API key in `ELEVENLABS_API_KEY`.
-6. **Translator.** A Gemini key in `GEMINI_API_KEY` or `LLM_API_KEY`. The default endpoint is `https://generativelanguage.googleapis.com/v1beta/openai/chat/completions` with model `gemini-2.5-flash`. Point `LLM_BASE_URL` and `LLM_MODEL` at any other OpenAI-compatible chat API if you prefer.
+6. **Translator.** Put an Anthropic key in `ANTHROPIC_API_KEY`. That selects Claude (`claude-haiku-4-5`) unless `LLM_PROVIDER` says otherwise. `LLM_PROVIDER=gemini` uses `GEMINI_API_KEY` or `LLM_API_KEY` against `https://generativelanguage.googleapis.com/v1beta/openai/chat/completions` and `gemini-2.5-flash`. `LLM_PROVIDER=openai` uses `OPENAI_API_KEY` or `LLM_API_KEY`. `LLM_MODEL` and `LLM_BASE_URL` override the defaults.
 
 Keypad during a phone lesson: `*` starts a question, `#` sends it. Digits during the greeting choose the language: 1 French, 2 Spanish, 3 Yoruba, 4 Hausa, 5 Swahili, 6 English, 9 teacher.
 
