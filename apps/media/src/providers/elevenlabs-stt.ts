@@ -71,11 +71,11 @@ export class ElevenLabsStt implements SttProvider {
     let pending = new Int16Array(0);
     let sampleRate = 8000;
     const flush = (commit: boolean) => {
-      if (pending.length === 0) {
-        if (commit) send({ message_type: "commit" });
-        return;
-      }
-      const audio = pending;
+      // Scribe realtime rejects a bare `{ message_type: "commit" }`. Commit by
+      // flagging the next audio chunk. A short silence frame covers a commit
+      // that arrives after the buffer was already sent.
+      const audio = pending.length > 0 ? pending : new Int16Array(commit ? 160 : 0);
+      if (audio.length === 0) return;
       pending = new Int16Array(0);
       send({
         message_type: "input_audio_chunk",
