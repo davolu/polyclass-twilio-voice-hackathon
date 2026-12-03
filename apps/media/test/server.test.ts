@@ -3,12 +3,23 @@ import { after, describe, it } from "node:test";
 import { TTS_MODEL_V3_CONVERSATIONAL } from "@polyclass/shared";
 import type { ServerEvent } from "@polyclass/shared";
 import WebSocket from "ws";
-import { loadConfig } from "../src/config.js";
+import { loadConfig, originAllowed } from "../src/config.js";
 import { createProviders } from "../src/providers/factory.js";
 import { MockTts } from "../src/providers/mock.js";
 import { decideRelay, relayFrames } from "../src/relay.js";
 import { startServer, type RunningServer } from "../src/server.js";
 import { inboundTwiml } from "../src/twiml.js";
+
+describe("studio origin", () => {
+  it("allows the production site and a comma-separated list", () => {
+    assert.equal(originAllowed("https://polyclass.vercel.app", "http://localhost:3000"), true);
+    assert.equal(originAllowed("https://evil.example", "http://localhost:3000"), false);
+    assert.equal(
+      originAllowed("https://preview.example", "https://polyclass.vercel.app,https://preview.example"),
+      true,
+    );
+  });
+});
 
 describe("dial-in relay", () => {
   it("confirms a spoken language and hands the call to the media stream", () => {
@@ -121,6 +132,14 @@ describe("media server", () => {
       })
     ).json()) as { mock: boolean };
     assert.equal(callMe.mock, true);
+
+    const silence = Buffer.alloc(3200).toString("base64");
+    teacher.send(JSON.stringify({ type: "audio", pcm16: silence, sampleRate: 16000 }));
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    assert.equal(
+      teacherEvents.some((event) => event.type === "error"),
+      false,
+    );
 
     teacher.send(JSON.stringify({ type: "end" }));
     const ended = await waitFor(teacherEvents, (event) => event.type === "ended");

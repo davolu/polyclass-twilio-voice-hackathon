@@ -23,6 +23,7 @@ import type { MediaConfig } from "./config.js";
 import { LecturePipeline } from "./pipeline.js";
 import type { Providers } from "./providers/factory.js";
 import type { SttSession } from "./providers/types.js";
+import { logEvent } from "./log.js";
 import { sendRecapSms } from "./sms.js";
 
 type Send = (event: ServerEvent) => void;
@@ -63,6 +64,8 @@ type Room = {
 export class ClassHub {
   private readonly rooms = new Map<string, Room>();
   private liveCode: string | null = null;
+  private audioBytes = 0;
+  private audioLoggedAt = 0;
 
   constructor(
     private readonly config: MediaConfig,
@@ -108,6 +111,7 @@ export class ClassHub {
       activeLanguages: () => this.activeLanguages(room),
       onPartial: (text) => {
         room.partial = text;
+        if (text) logEvent("stt_partial", { code: room.code, chars: text.length });
         this.broadcast(room, { type: "partial", text });
       },
       onLine: (spoken) => {
@@ -119,11 +123,20 @@ export class ClassHub {
         };
         room.lines.push(line);
         if (room.lines.length > 200) room.lines.shift();
+        const languages = Object.entries(spoken.translations)
+          .filter((entry) => entry[1])
+          .map((entry) => entry[0])
+          .join(",");
+        logEvent("clause", { code: room.code, chars: spoken.source.length, languages });
         this.broadcast(room, { type: "line", line });
       },
       onAudio: (language, pcm, sampleRate) => this.fanoutAudio(room, language, pcm, sampleRate),
       onError: (error) => {
-        console.error(`[polyclass] pipeline ${room.code}: ${error.message}`);
+        const message = error.message.startsWith("STT error") || error.message.startsWith("TTS error") || error.message.startsWith("Translation error")
+          ? error.message
+          : `Pipeline error: ${error.message}`;
+        logEvent("pipeline_error", { code: room.code, message });
+        this.broadcast(room, { type: "error", message });
       },
     });
     room.pipeline.start();
@@ -181,7 +194,20 @@ export class ClassHub {
   }
 
   pushTeacherAudio(pcm: Int16Array, sampleRate: number): void {
-    this.liveRoom()?.pipeline?.pushPcm(pcm, sampleRate);
+    const room = this.liveRoom();
+    if (!room) return;
+    this.audioBytes += pcm.byteLength;
+    const now = Date.now();
+    if (now - this.audioLoggedAt > 1000) {
+      logEvent("teacher_audio", {
+        code: room.code,
+        bytes: this.audioBytes,
+        sampleRate,
+        listeners: this.listenerTotal(room),
+      });
+      this.audioLoggedAt = now;
+    }
+    room.pipeline?.pushPcm(pcm, sampleRate);
   }
 
   attachPhone(leg: PhoneLeg & { classCode?: string }): void {
@@ -290,6 +316,10 @@ export class ClassHub {
 
   private activeLanguages(room: Room): LanguageCode[] {
     return LANGUAGE_CODES.filter((language) => this.counts(room)[language] > 0);
+  }
+
+  private listenerTotal(room: Room): number {
+    return Object.values(this.counts(room)).reduce((sum, count) => sum + count, 0);
   }
 
   private counts(room: Room): Record<LanguageCode, number> {

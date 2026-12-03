@@ -104,7 +104,7 @@ export function JoinRoom({ code }: { code?: string }) {
         <p className="eyebrow">CLASS {target}</p>
         <h1>This class is not live yet.</h1>
         <p className="lede">
-          Ask the teacher to press Start, then refresh. You can also listen to the sample from the studio on this
+          Ask the teacher to press Go live, then refresh. You can also listen to the sample from the studio on this
           device, or open the sample recap.
         </p>
         <div className="stack">
@@ -123,10 +123,10 @@ export function JoinRoom({ code }: { code?: string }) {
     return (
       <section className="hero" style={{ maxWidth: 860 }}>
         <p className="eyebrow">{desk.title}</p>
-        <h1>How do you want to hear this class?</h1>
+        <h1>Pick your language to hear the teacher live.</h1>
         <p className="lede">
-          Pick a language. English is the teacher’s audio. Every other language is translated and spoken in the
-          teacher’s voice. Or dial {desk.phoneNumber || "the class number"} and choose by voice or keypad.
+          English is the teacher’s own audio. Every other language is translated and spoken in the teacher’s voice.
+          Or dial {desk.phoneNumber || "the class number"} and choose by voice or keypad.
         </p>
         <LanguageChips value={language} onChange={setLanguage} counts={desk.counts} />
       </section>

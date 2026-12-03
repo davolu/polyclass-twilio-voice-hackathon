@@ -56,7 +56,8 @@ export type ClientEvent =
   | { type: "listen"; code: string; language: LanguageCode; phone?: string; name?: string }
   | { type: "unlisten" }
   | { type: "question"; text: string }
-  | { type: "inject"; text: string };
+  | { type: "inject"; text: string }
+  | { type: "audio"; pcm16: string; sampleRate: number };
 
 export type ServerEvent =
   | { type: "ready"; mode: "mock" | "live"; phoneNumber: string | null; active: ClassSnapshot | null }

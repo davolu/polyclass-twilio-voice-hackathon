@@ -76,6 +76,23 @@ export function wsBase(config: MediaConfig): string {
   return config.publicBaseUrl.replace(/^http/, "ws");
 }
 
+const ALWAYS_ALLOWED_ORIGINS = ["https://polyclass.vercel.app"];
+
+/** Browser studio sockets. WEB_ORIGIN may be a comma-separated list. */
+export function originAllowed(origin: string | undefined, allowed: string): boolean {
+  if (!origin) return true;
+  const permitted = new Set(
+    [...allowed.split(","), ...ALWAYS_ALLOWED_ORIGINS].map((item) => item.trim()).filter(Boolean),
+  );
+  if (permitted.has(origin)) return true;
+  try {
+    const host = new URL(origin).hostname;
+    return host === "localhost" || host === "127.0.0.1";
+  } catch {
+    return false;
+  }
+}
+
 /**
  * An explicit LLM_PROVIDER wins. With no provider set, an Anthropic key selects
  * Claude. Otherwise the classroom stays on Gemini's OpenAI-compatible endpoint.

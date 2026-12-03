@@ -113,7 +113,8 @@ export class LecturePipeline {
         try {
           translations[language] = await this.deps.translator.translate(source, "en", language);
         } catch (error) {
-          this.deps.onError?.(error instanceof Error ? error : new Error(String(error)));
+          const message = error instanceof Error ? error.message : String(error);
+          this.deps.onError?.(new Error(`Translation error: ${message}`));
         }
       }),
     );
@@ -137,7 +138,8 @@ export class LecturePipeline {
             this.deps.onAudio(language, audio.pcm16, audio.sampleRate);
           }
         } catch (error) {
-          this.deps.onError?.(error instanceof Error ? error : new Error(String(error)));
+          const message = error instanceof Error ? error.message : String(error);
+          this.deps.onError?.(new Error(message.startsWith("TTS error") ? message : `TTS error: ${message}`));
         }
       }),
     );

@@ -3,6 +3,7 @@
 import { useSyncExternalStore, useEffect, useRef, useState } from "react";
 import { LECTURE, SAMPLE_CLASS_TITLE, base64ToPcm16, emptyCounts, isLanguageCode } from "@polyclass/shared";
 import type { ClassQuestion, ClassRecap, LanguageCode, ServerEvent, TranscriptLine } from "@polyclass/shared";
+import { pcm16ToBase64, startTeacherMic, type MicCapture } from "./mic";
 import {
   MEDIA_WS_URL,
   PUBLIC_PHONE,
@@ -41,7 +42,7 @@ export type Desk = {
   savePhone: (language: LanguageCode, phone: string) => boolean;
 };
 
-export function useDesk(): Desk {
+export function useDesk(role: "teacher" | "student" = "student"): Desk {
   const local = useSyncExternalStore(subscribeRoom, getRoomState, getServerRoomState);
   const remote = MEDIA_WS_URL.length > 0;
   const [ready, setReady] = useState(false);
@@ -71,6 +72,29 @@ export function useDesk(): Desk {
   useEffect(() => {
     codeRef.current = remote ? remoteDesk.code : local.code;
   }, [remote, remoteDesk.code, local.code]);
+
+  useEffect(() => {
+    if (!remote || role !== "teacher" || remoteDesk.phase !== "live") return;
+    let capture: MicCapture | null = null;
+    let cancelled = false;
+    void startTeacherMic((pcm, sampleRate) => {
+      const ws = socket.current;
+      if (!ws || ws.readyState !== WebSocket.OPEN) return;
+      ws.send(JSON.stringify({ type: "audio", pcm16: pcm16ToBase64(pcm), sampleRate }));
+    })
+      .then((mic) => {
+        if (cancelled) mic.stop();
+        else capture = mic;
+      })
+      .catch((error: unknown) => {
+        const message = error instanceof Error ? error.message : "Microphone failed";
+        setRemoteDesk((current) => ({ ...current, error: `Microphone error: ${message}` }));
+      });
+    return () => {
+      cancelled = true;
+      capture?.stop();
+    };
+  }, [remote, role, remoteDesk.phase]);
 
   useEffect(() => {
     if (!remote || remoteDesk.mode !== "mock" || remoteDesk.phase !== "live") return;

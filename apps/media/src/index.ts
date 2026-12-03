@@ -1,5 +1,6 @@
 import { loadConfig, missingLiveEnv } from "./config.js";
 import { loadRepoEnv } from "./dotenv.js";
+import { logEvent } from "./log.js";
 import { startServer } from "./server.js";
 
 loadRepoEnv();
@@ -14,4 +15,9 @@ if (config.mode === "live") {
 }
 
 const running = await startServer(config);
-console.log(`Polyclass media listening on :${running.port} (${config.mode})`);
+logEvent("listening", {
+  port: running.port,
+  mode: config.mode,
+  llm: config.llmProvider,
+  publicBase: config.publicBaseUrl,
+});

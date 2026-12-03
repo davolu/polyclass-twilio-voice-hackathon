@@ -1,11 +1,12 @@
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
-import { SAMPLE_CLASS_TITLE, mulawToPcm16 } from "@polyclass/shared";
+import { SAMPLE_CLASS_TITLE, base64ToPcm16, mulawToPcm16 } from "@polyclass/shared";
 import type { ClientEvent, LanguageCode, ServerEvent } from "@polyclass/shared";
 import { isE164, isLanguageCode, normalizeE164 } from "@polyclass/shared";
 import twilio from "twilio";
 import { WebSocketServer, type RawData, type WebSocket } from "ws";
 import type { MediaConfig } from "./config.js";
-import { wsBase } from "./config.js";
+import { originAllowed, wsBase } from "./config.js";
+import { logEvent } from "./log.js";
 import { createProviders, type Providers } from "./providers/factory.js";
 import { ClassHub, languageOf } from "./hub.js";
 import { decideRelay, relayFrames } from "./relay.js";
@@ -73,10 +74,13 @@ export async function startServer(config: MediaConfig, providers: Providers = cr
 }
 
 function attachUi(ws: WebSocket, url: URL, req: IncomingMessage, config: MediaConfig, hub: ClassHub): void {
-  if (!originAllowed(header(req, "origin"), config.webOrigin)) {
+  const origin = header(req, "origin") ?? "";
+  if (!originAllowed(origin || undefined, config.webOrigin)) {
+    logEvent("ui_rejected", { origin: origin || "none" });
     ws.close(1008, "origin");
     return;
   }
+  logEvent("ui_connected", { origin: origin || "none" });
   const id = `ui_${Math.random().toString(36).slice(2, 10)}`;
   let role: "teacher" | "student" = "student";
   let language: LanguageCode | null = null;
@@ -97,6 +101,7 @@ function attachUi(ws: WebSocket, url: URL, req: IncomingMessage, config: MediaCo
       const snapshot = hub.start(event.title);
       code = snapshot.code;
       hub.joinUi({ id, role, language: null, name: "Teacher", send }, code);
+      logEvent("class_started", { code: snapshot.code, title: snapshot.title });
       send({ type: "snapshot", snapshot });
       return;
     }
@@ -123,6 +128,21 @@ function attachUi(ws: WebSocket, url: URL, req: IncomingMessage, config: MediaCo
         },
         code,
       );
+      logEvent("listener_joined", { code, language, phone: Boolean(event.phone) });
+      return;
+    }
+    if (event.type === "audio") {
+      if (role !== "teacher" || !code) {
+        send({ type: "error", message: "Only the teacher can send lesson audio." });
+        return;
+      }
+      try {
+        const pcm = base64ToPcm16(event.pcm16);
+        hub.pushTeacherAudio(pcm, event.sampleRate || 16000);
+      } catch (error) {
+        const message = error instanceof Error ? error.message : "Bad audio frame";
+        send({ type: "error", message: `Audio error: ${message}` });
+      }
       return;
     }
     if (event.type === "unlisten") {
@@ -165,6 +185,11 @@ function attachMedia(ws: WebSocket, hub: ClassHub): void {
       const language = languageOf(params.language, "en");
       streamSid = message.start?.streamSid ?? message.streamSid ?? "";
       legId = message.start?.callSid || streamSid || `leg_${Math.random().toString(36).slice(2, 8)}`;
+      logEvent("twilio_stream_start", {
+        role,
+        language,
+        classCode: params.classCode || hub.liveClassCode() || "",
+      });
       hub.attachPhone({
         id: legId,
         role,
@@ -354,17 +379,6 @@ function parseClientEvent(data: RawData): ClientEvent | null {
     return value;
   } catch {
     return null;
-  }
-}
-
-function originAllowed(origin: string | undefined, allowed: string): boolean {
-  if (!origin) return true;
-  if (origin === allowed) return true;
-  try {
-    const host = new URL(origin).hostname;
-    return host === "localhost" || host === "127.0.0.1";
-  } catch {
-    return false;
   }
 }
 

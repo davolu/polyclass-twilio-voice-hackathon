@@ -1,5 +1,6 @@
 import WebSocket from "ws";
 import { TEXT_TO_DIALOGUE_URL, TTS_OUTPUT_FORMAT, TTS_SAMPLE_RATE, ttsModelForLanguage } from "@polyclass/shared";
+import { logEvent } from "../log.js";
 import type { TtsProvider, TtsRequest, TtsResult } from "./types.js";
 
 type DialogueMessage = {
@@ -143,7 +144,9 @@ export class ElevenLabsTts implements TtsProvider {
       state.ws.send(JSON.stringify({ flush: true }));
     });
     void audio;
-    return { pcm16: concat(pieces), sampleRate: TTS_SAMPLE_RATE };
+    const pcm16 = concat(pieces);
+    logEvent("tts_audio", { language: request.language, bytes: pcm16.byteLength });
+    return { pcm16, sampleRate: TTS_SAMPLE_RATE };
   }
 }
 

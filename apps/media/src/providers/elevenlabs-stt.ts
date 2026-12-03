@@ -1,5 +1,6 @@
 import WebSocket from "ws";
 import { SCRIBE_REALTIME_URL, pcm16ToBase64 } from "@polyclass/shared";
+import { logEvent } from "../log.js";
 import type { SttHandlers, SttProvider, SttSession } from "./types.js";
 
 type ScribeMessage = {
@@ -36,6 +37,7 @@ export class ElevenLabsStt implements SttProvider {
 
     ws.on("open", () => {
       open = true;
+      logEvent("stt_connected", { model: this.options.model, language: handlers.language });
       for (const raw of queued) ws.send(raw);
       queued.length = 0;
     });
@@ -53,11 +55,18 @@ export class ElevenLabsStt implements SttProvider {
       ) {
         handlers.onCommitted(message.text);
       }
-      if (message.message_type === "error" || message.error) {
-        handlers.onError?.(new Error(message.error || message.message || "Scribe error"));
+      if (message.message_type === "error" || message.message_type === "auth_error" || message.error) {
+        const detail = message.error || message.message || message.message_type || "Scribe error";
+        handlers.onError?.(new Error(`STT error: ${detail}`));
       }
     });
-    ws.on("error", (error) => handlers.onError?.(error instanceof Error ? error : new Error(String(error))));
+    ws.on("error", (error) => {
+      const detail = error instanceof Error ? error.message : String(error);
+      handlers.onError?.(new Error(`STT error: ${detail}`));
+    });
+    ws.on("close", (code) => {
+      if (!open) handlers.onError?.(new Error(`STT error: Scribe closed before the session started (${code})`));
+    });
 
     let pending = new Int16Array(0);
     let sampleRate = 8000;

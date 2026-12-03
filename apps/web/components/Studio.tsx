@@ -8,7 +8,7 @@ import { SAMPLE_CLASS_TITLE } from "@polyclass/shared";
 import { useDesk } from "@/lib/use-desk";
 
 export function Studio() {
-  const desk = useDesk();
+  const desk = useDesk("teacher");
   const [title, setTitle] = useState(SAMPLE_CLASS_TITLE);
   const [origin, setOrigin] = useState("");
   const [copied, setCopied] = useState(false);
@@ -55,14 +55,29 @@ export function Studio() {
   return (
     <>
       <ModeBanner mode={desk.mode} source={desk.source} />
+      {desk.error ? <p className="error">{desk.error}</p> : null}
       {desk.phase === "idle" ? (
         <section className="hero">
           <p className="eyebrow">ONE CLASS · EVERY LANGUAGE</p>
-          <h1>Speak once. Every student hears you.</h1>
+          <h1>Teach once. Every student hears you live, in their own language, in your own voice.</h1>
           <p className="lede">
-            Start the lesson in your own voice. Students join in the browser or by phone and choose French,
-            Spanish, Yoruba, Hausa, Swahili, or English. The room follows a clause behind you.
+            You speak once. Students join by link or phone, pick French, Spanish, Yoruba, Hausa, Swahili, or
+            English, and hear you translated in real time. They can ask questions in their own language.
           </p>
+          <ol className="steps">
+            <li>
+              <b>1</b>
+              <span>Start a class and speak.</span>
+            </li>
+            <li>
+              <b>2</b>
+              <span>Students join by link or phone and pick a language.</span>
+            </li>
+            <li>
+              <b>3</b>
+              <span>They hear you translated in real time and can ask questions in their language.</span>
+            </li>
+          </ol>
           <form
             className="stack"
             onSubmit={(event) => {
@@ -75,9 +90,10 @@ export function Studio() {
               <input value={title} onChange={(event) => setTitle(event.target.value)} maxLength={80} />
             </label>
             <button className="btn btn-primary btn-large" type="submit">
-              Start class
+              Go live
             </button>
           </form>
+          <p className="note">Press Go live and start speaking. Listeners hear you in about two seconds.</p>
         </section>
       ) : (
         <>
@@ -105,6 +121,7 @@ export function Studio() {
           <div className="grid">
             <section className="card" aria-live="polite">
               <h2>Teacher transcript</h2>
+              <p className="note">Press Go live and start speaking. Listeners hear you in about two seconds.</p>
               <Waveform active={desk.phase === "live"} listenMic={desk.phase === "live" && desk.source === "device"} />
               <p className="partial">{desk.partial || (desk.phase === "live" ? "Listening…" : "Class ended.")}</p>
               <div className="transcript">
@@ -175,7 +192,6 @@ export function Studio() {
           </section>
         </>
       )}
-      {desk.error ? <p className="error">{desk.error}</p> : null}
     </>
   );
 }
