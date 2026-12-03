@@ -41,7 +41,18 @@ export class ElevenLabsTts implements TtsProvider {
   ) {}
 
   async synthesize(request: TtsRequest): Promise<TtsResult> {
-    const state = this.socketFor(request.language, request.voiceId);
+    try {
+      return await this.enqueue(request, { omitLanguageCode: request.language === "yo" });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      if (!/unsupported_language/i.test(message)) throw error;
+      logEvent("tts_language_fallback", { language: request.language, model: "eleven_v4_turbo" });
+      return await this.enqueue(request, { omitLanguageCode: true, model: "eleven_v4_turbo" });
+    }
+  }
+
+  private enqueue(request: TtsRequest, options: { omitLanguageCode: boolean; model?: string }): Promise<TtsResult> {
+    const state = this.socketFor(request.language, request.voiceId, options);
     const run = state.queue.then(() => this.speak(state, request));
     state.queue = run.then(
       () => undefined,
@@ -60,17 +71,24 @@ export class ElevenLabsTts implements TtsProvider {
     this.sockets.clear();
   }
 
-  private socketFor(language: string, voiceId: string): SocketState {
-    const existing = this.sockets.get(language);
+  private socketFor(
+    language: string,
+    voiceId: string,
+    options: { omitLanguageCode: boolean; model?: string },
+  ): SocketState {
+    const model =
+      options.model ||
+      ttsModelForLanguage(language, {
+        defaultModel: this.options.defaultModel,
+        yorubaModel: this.options.yorubaModel,
+      });
+    const key = `${model}:${language}:${options.omitLanguageCode ? "text" : "code"}`;
+    const existing = this.sockets.get(key);
     if (existing && existing.ws.readyState !== WebSocket.CLOSED) return existing;
-    const model = ttsModelForLanguage(language, {
-      defaultModel: this.options.defaultModel,
-      yorubaModel: this.options.yorubaModel,
-    });
     const url = new URL(TEXT_TO_DIALOGUE_URL);
     url.searchParams.set("model_id", model);
     url.searchParams.set("output_format", TTS_OUTPUT_FORMAT);
-    url.searchParams.set("language_code", language);
+    if (!options.omitLanguageCode) url.searchParams.set("language_code", language);
     const ws = new WebSocket(url, { headers: { "xi-api-key": this.options.apiKey } });
     const state: SocketState = {
       ws,
@@ -88,9 +106,9 @@ export class ElevenLabsTts implements TtsProvider {
     }, 15_000);
     ws.on("close", () => {
       clearInterval(timer);
-      if (this.sockets.get(language) === state) this.sockets.delete(language);
+      if (this.sockets.get(key) === state) this.sockets.delete(key);
     });
-    this.sockets.set(language, state);
+    this.sockets.set(key, state);
     return state;
   }
 
