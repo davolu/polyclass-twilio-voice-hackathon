@@ -48,7 +48,7 @@ describe("lecture pipeline", () => {
       onAudio: (language, pcm) => audio.push({ language, samples: pcm.length }),
     });
     pipeline.start();
-    const sentence = "The vaccine shows the body a harmless piece of the virus.";
+    const sentence = "Bees visit flowers and collect a sweet liquid called nectar.";
     stt.partial(sentence);
     assert.equal(stt.commits, 1);
     stt.committed(sentence);
@@ -56,8 +56,8 @@ describe("lecture pipeline", () => {
     pipeline.close();
 
     assert.equal(lines.length, 1);
-    assert.match(lines[0]?.fr ?? "", /vaccin/i);
-    assert.match(lines[0]?.yo ?? "", /Àjẹsára|àjẹsára/);
+    assert.match(lines[0]?.fr ?? "", /nectar/i);
+    assert.match(lines[0]?.yo ?? "", /néktà|òdòdò/);
     assert.deepEqual(
       tts.calls.map((call) => call.model),
       [TTS_MODEL_V4_TURBO, TTS_MODEL_V3_CONVERSATIONAL],

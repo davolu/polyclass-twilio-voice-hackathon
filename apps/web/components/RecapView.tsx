@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { LECTURE, SUMMARIES } from "@polyclass/shared";
+import { LECTURE, SAMPLE_CLASS_TITLE, SUMMARIES } from "@polyclass/shared";
 import type { ClassRecap, LanguageCode } from "@polyclass/shared";
 import { LanguageChips } from "./LanguageChips";
 import { useDesk } from "@/lib/use-desk";
@@ -119,7 +119,7 @@ function formatWhen(iso: string): string {
 function demoRecap(): ClassRecap {
   return {
     code: "DEMO",
-    title: "How vaccines teach the body",
+    title: SAMPLE_CLASS_TITLE,
     startedAt: "2026-12-03T17:00:00.000Z",
     endedAt: "2026-12-03T17:20:00.000Z",
     lineCount: LECTURE.length,

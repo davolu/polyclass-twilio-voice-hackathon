@@ -2,6 +2,7 @@
 
 import {
   LECTURE,
+  SAMPLE_CLASS_TITLE,
   SUMMARIES,
   createClassCode,
   createId,
@@ -50,7 +51,7 @@ function idleState(): RoomState {
   return {
     phase: "idle",
     code: null,
-    title: "Today's class",
+    title: SAMPLE_CLASS_TITLE,
     startedAt: null,
     endedAt: null,
     partial: "",
@@ -131,7 +132,7 @@ export function startClass(title: string): void {
     ...idleState(),
     phase: "live",
     code: createClassCode(),
-    title: title.trim() || "Today's class",
+    title: title.trim() || SAMPLE_CLASS_TITLE,
     startedAt: Date.now(),
   };
   if (typeof window !== "undefined") window.sessionStorage.setItem("polyclass.owner", state.code ?? "");

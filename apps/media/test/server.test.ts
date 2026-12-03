@@ -71,7 +71,7 @@ describe("media server", () => {
     await opened(teacher);
     const ready = await waitFor(teacherEvents, (event) => event.type === "ready");
     assert.equal(ready.type, "ready");
-    teacher.send(JSON.stringify({ type: "start", title: "Vaccines" }));
+    teacher.send(JSON.stringify({ type: "start", title: "How Bees Make Honey" }));
     const started = await waitFor(teacherEvents, (event) => event.type === "snapshot");
     assert.equal(started.type, "snapshot");
     if (started.type !== "snapshot") return;
@@ -90,12 +90,12 @@ describe("media server", () => {
     teacher.send(
       JSON.stringify({
         type: "inject",
-        text: "The vaccine shows the body a harmless piece of the virus.",
+        text: "Bees visit flowers and collect a sweet liquid called nectar.",
       }),
     );
     const line = await waitFor(frenchEvents, (event) => event.type === "line");
     assert.equal(line.type, "line");
-    if (line.type === "line") assert.match(line.line.translations.fr ?? "", /vaccin/i);
+    if (line.type === "line") assert.match(line.line.translations.fr ?? "", /nectar/i);
     const audio = await waitFor(yorubaEvents, (event) => event.type === "audio" && event.language === "yo");
     assert.equal(audio.type, "audio");
     if (audio.type === "audio") assert.ok(audio.pcm16.length > 0);
@@ -126,7 +126,7 @@ describe("media server", () => {
     const ended = await waitFor(teacherEvents, (event) => event.type === "ended");
     assert.equal(ended.type, "ended");
     if (ended.type === "ended") {
-      assert.match(ended.recap.summaries.sw ?? "", /Chanjo/);
+      assert.match(ended.recap.summaries.sw ?? "", /asali/i);
       assert.equal(ended.recap.sms[0]?.status, "mocked");
       assert.equal(ended.recap.sms[0]?.to, "+14155552671");
     }

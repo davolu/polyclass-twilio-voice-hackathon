@@ -1,5 +1,6 @@
 import {
   LANGUAGE_CODES,
+  SAMPLE_CLASS_TITLE,
   createClassCode,
   createId,
   emptyCounts,
@@ -89,7 +90,7 @@ export class ClassHub {
     while (this.rooms.has(code)) code = createClassCode();
     const room: Room = {
       code,
-      title: title?.trim() || "Today's class",
+      title: title?.trim() || SAMPLE_CLASS_TITLE,
       status: "live",
       startedAt: new Date().toISOString(),
       partial: "",
@@ -186,7 +187,7 @@ export class ClassHub {
   attachPhone(leg: PhoneLeg & { classCode?: string }): void {
     let room = leg.classCode ? this.rooms.get(leg.classCode.toUpperCase()) : this.liveRoom();
     if (leg.role === "teacher" && (!room || room.status !== "live")) {
-      this.start("Phone class");
+      this.start(SAMPLE_CLASS_TITLE);
       room = this.liveRoom();
     }
     if (!room || room.status !== "live") return;

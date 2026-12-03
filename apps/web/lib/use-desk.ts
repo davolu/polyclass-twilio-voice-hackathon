@@ -1,7 +1,7 @@
 "use client";
 
 import { useSyncExternalStore, useEffect, useRef, useState } from "react";
-import { LECTURE, base64ToPcm16, emptyCounts, isLanguageCode } from "@polyclass/shared";
+import { LECTURE, SAMPLE_CLASS_TITLE, base64ToPcm16, emptyCounts, isLanguageCode } from "@polyclass/shared";
 import type { ClassQuestion, ClassRecap, LanguageCode, ServerEvent, TranscriptLine } from "@polyclass/shared";
 import {
   MEDIA_WS_URL,
@@ -166,7 +166,7 @@ const emptyRemote: RemoteSlice = {
   mode: "mock",
   phase: "idle",
   code: null,
-  title: "Today's class",
+  title: SAMPLE_CLASS_TITLE,
   startedAt: null,
   partial: "",
   lines: [],

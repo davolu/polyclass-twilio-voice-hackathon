@@ -32,8 +32,8 @@ export function mockSummarize(_transcript: string, language: string): string {
 export function sampleQuestion(language: LanguageCode): { original: string; english: string } {
   if (language === "en") {
     return {
-      original: "Can the vaccine make you sick?",
-      english: "Can the vaccine make you sick?",
+      original: "Why is honey so sweet?",
+      english: "Why is honey so sweet?",
     };
   }
   return SAMPLE_QUESTIONS[language];

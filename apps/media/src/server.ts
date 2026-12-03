@@ -1,5 +1,5 @@
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
-import { mulawToPcm16 } from "@polyclass/shared";
+import { SAMPLE_CLASS_TITLE, mulawToPcm16 } from "@polyclass/shared";
 import type { ClientEvent, LanguageCode, ServerEvent } from "@polyclass/shared";
 import { isE164, isLanguageCode, normalizeE164 } from "@polyclass/shared";
 import twilio from "twilio";
@@ -211,7 +211,7 @@ function attachRelay(ws: WebSocket, hub: ClassHub): void {
     const decision = decideRelay(message, { classCode: hub.liveClassCode() });
     if (!decision) return;
     if (decision.handoff?.role === "teacher" && !decision.handoff.classCode) {
-      decision.handoff.classCode = hub.start("Phone class").code;
+      decision.handoff.classCode = hub.start(SAMPLE_CLASS_TITLE).code;
     }
     for (const frame of relayFrames(decision)) {
       if (ws.readyState === ws.OPEN) ws.send(frame);
@@ -327,7 +327,7 @@ function handoffResponse(form: Record<string, string>, config: MediaConfig, hub:
   }
   if (handoff.role === "teacher") {
     const snapshot = handoff.classCode ? hub.get(handoff.classCode) : null;
-    const room = snapshot?.status === "live" ? snapshot : hub.start("Phone class");
+    const room = snapshot?.status === "live" ? snapshot : hub.start(SAMPLE_CLASS_TITLE);
     return lectureStreamTwiml({
       streamUrl: `${wsBase(config)}/ws/twilio/media`,
       role: "teacher",

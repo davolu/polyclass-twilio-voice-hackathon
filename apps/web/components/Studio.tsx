@@ -4,11 +4,12 @@ import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { LanguageChips } from "./LanguageChips";
 import { Waveform } from "./Waveform";
+import { SAMPLE_CLASS_TITLE } from "@polyclass/shared";
 import { useDesk } from "@/lib/use-desk";
 
 export function Studio() {
   const desk = useDesk();
-  const [title, setTitle] = useState("How vaccines teach the body");
+  const [title, setTitle] = useState(SAMPLE_CLASS_TITLE);
   const [origin, setOrigin] = useState("");
   const [copied, setCopied] = useState(false);
   const [callTo, setCallTo] = useState("");

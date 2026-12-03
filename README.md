@@ -51,7 +51,7 @@ Speech models, checked against the ElevenLabs model list:
 
 ## Mock mode
 
-`POLYCLASS_MODE=mock` is the default. The studio, join page, and recap run in the browser with a sample lesson and prepared translations. The media server uses the same provider interfaces, backed by mocks, so the pipeline tests run with no keys. Set the mode to `live` only when the variables below are filled in. Live mode exits on startup if a required key is missing. Nothing secret is committed.
+`POLYCLASS_MODE=mock` is the default. The studio, join page, and recap run in the browser with a sample lesson, How Bees Make Honey, and prepared translations. The media server uses the same provider interfaces, backed by mocks, so the pipeline tests run with no keys. Set the mode to `live` only when the variables below are filled in. Live mode exits on startup if a required key is missing. Nothing secret is committed.
 
 ## Run it locally
 

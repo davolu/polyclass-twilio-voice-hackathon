@@ -20,10 +20,10 @@ describe("clause chunker", () => {
 
   it("emits a long comma clause and holds the unfinished tail", () => {
     const result = splitReadyClauses(
-      "The vaccine shows the body a harmless piece, and the class continues",
+      "Bees visit flowers and collect nectar, and the class continues",
     );
     assert.equal(result.ready.length, 1);
-    assert.match(result.ready[0] ?? "", /harmless piece,/);
+    assert.match(result.ready[0] ?? "", /collect nectar,/);
     assert.match(result.rest, /class continues/);
   });
 
@@ -71,14 +71,14 @@ describe("dial-in language choice", () => {
 describe("mock translation", () => {
   it("returns the prepared classroom line and question", () => {
     const french = mockTranslate(
-      "The vaccine shows the body a harmless piece of the virus.",
+      "Bees visit flowers and collect a sweet liquid called nectar.",
       "en",
       "fr",
     );
-    assert.match(french, /vaccin/i);
-    const english = mockTranslate("Est-ce que le vaccin peut rendre malade ?", "fr", "en");
-    assert.match(english, /sick/);
-    assert.match(mockSummarize("anything", "sw"), /Chanjo/);
+    assert.match(french, /nectar/i);
+    const english = mockTranslate("Pourquoi le miel est-il si sucré ?", "fr", "en");
+    assert.match(english, /sweet/);
+    assert.match(mockSummarize("anything", "sw"), /asali/i);
   });
 });
 

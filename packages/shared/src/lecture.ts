@@ -4,7 +4,10 @@ export type LectureLine = {
   en: string;
 } & Record<Exclude<LanguageCode, "en">, string>;
 
-/** Sample biology class used by MOCK mode and by the media server's mock translator. */
+/** Title of the sample class used by mock mode, the studio, and the recap page. */
+export const SAMPLE_CLASS_TITLE = "How Bees Make Honey";
+
+/** Sample science class used by MOCK mode and by the media server's mock translator. */
 export const LECTURE: readonly LectureLine[] = [
   {
     en: "Good morning, everyone.",
@@ -15,36 +18,36 @@ export const LECTURE: readonly LectureLine[] = [
     sw: "Habari za asubuhi, wanafunzi.",
   },
   {
-    en: "Today we are learning how a vaccine teaches the immune system to recognize a virus.",
-    fr: "Aujourd'hui, nous apprenons comment un vaccin apprend au système immunitaire à reconnaître un virus.",
-    es: "Hoy aprendemos cómo una vacuna enseña al sistema inmunitario a reconocer un virus.",
-    yo: "Lónìí a ń kọ́ bí àjẹsára ṣe ń kọ́ ara láti mọ fáírọ́ọ̀sì.",
-    ha: "Yau za mu koya yadda rigakafi ke koya wa garkuwar jiki ta gane ƙwayar cuta.",
-    sw: "Leo tunajifunza jinsi chanjo inavyofundisha kinga ya mwili kutambua virusi.",
+    en: "Today we are learning how bees make honey.",
+    fr: "Aujourd'hui, nous apprenons comment les abeilles font le miel.",
+    es: "Hoy aprendemos cómo las abejas hacen la miel.",
+    yo: "Lónìí a ń kọ́ bí àwọn oyin ṣe ń ṣe óyin.",
+    ha: "Yau za mu koya yadda ƙudan zuma suke yin zuma.",
+    sw: "Leo tunajifunza jinsi nyuki wanavyotengeneza asali.",
   },
   {
-    en: "The vaccine shows the body a harmless piece of the virus.",
-    fr: "Le vaccin montre au corps un fragment inoffensif du virus.",
-    es: "La vacuna muestra al cuerpo un fragmento inofensivo del virus.",
-    yo: "Àjẹsára ń fi ẹ̀yà fáírọ́ọ̀sì tí kò lè fa àìsàn hàn sí ara.",
-    ha: "Rigakafin yana nuna wa jiki wani ɓangare na ƙwayar da ba ya da lahani.",
-    sw: "Chanjo inaonyesha mwili kipande kisicho na madhara cha virusi.",
+    en: "Bees visit flowers and collect a sweet liquid called nectar.",
+    fr: "Les abeilles visitent les fleurs et récoltent un liquide sucré appelé nectar.",
+    es: "Las abejas visitan las flores y recogen un líquido dulce llamado néctar.",
+    yo: "Àwọn oyin ń lọ sí òdòdò, wọ́n sì ń kó omi dídùn tí a ń pè ní néktà.",
+    ha: "Ƙudan zuma suna ziyartar furanni suna tara ruwan zaƙi da ake kira nektar.",
+    sw: "Nyuki hutembelea maua na kukusanya kimiminika kitamu kinachoitwa nekta.",
   },
   {
-    en: "Your immune system practices on that piece, and remembers it.",
-    fr: "Votre système immunitaire s'entraîne sur ce fragment, et il s'en souvient.",
-    es: "Tu sistema inmunitario practica con ese fragmento y lo recuerda.",
-    yo: "Ètò ààbò ara ń ṣe ìdánwò lórí ẹ̀yà yẹn, ó sì rántí rẹ̀.",
-    ha: "Garkuwar jiki tana aiki a kan wannan ɓangare, kuma tana tuna da shi.",
-    sw: "Kinga ya mwili inafanya mazoezi juu ya kipande hicho, na inakikumbuka.",
+    en: "They carry the nectar home to the hive.",
+    fr: "Elles rapportent le nectar à la ruche.",
+    es: "Llevan el néctar a la colmena.",
+    yo: "Wọ́n gbé néktà náà lọ sí ilé oyin.",
+    ha: "Suna kai da nektar zuwa gidan zuma.",
+    sw: "Wanabeba nekta hadi kwenye mzinga.",
   },
   {
-    en: "Later, if the real virus arrives, your body already knows how to respond.",
-    fr: "Plus tard, si le vrai virus arrive, votre corps sait déjà comment répondre.",
-    es: "Más tarde, si llega el virus real, tu cuerpo ya sabe cómo responder.",
-    yo: "Tí fáírọ́ọ̀sì gidi bá dé lẹ́yìn náà, ara ti mọ bí ó ṣe ń dáhùn.",
-    ha: "Daga baya, idan ƙwayar ta zo da gaske, jiki ya riga ya san yadda zai mayar da martani.",
-    sw: "Baadaye, virusi halisi kikifika, mwili tayari unajua jinsi ya kujibu.",
+    en: "They fan it with their wings until it becomes thick honey.",
+    fr: "Elles l'éventent avec leurs ailes jusqu'à ce qu'il devienne du miel épais.",
+    es: "Lo abanican con las alas hasta que se vuelve miel espesa.",
+    yo: "Wọ́n ń fé ẹ̀ pẹ̀lú ìyẹ́ wọn títí tí yóò fi di óyin tí ó nipọn.",
+    ha: "Suna shakar sa da fiffike har ya yi kauri ya zama zuma.",
+    sw: "Wanaupeperusha kwa mbawa zao mpaka unene na kuwa asali.",
   },
   {
     en: "That is why one clear explanation should reach every student, in their own language.",
@@ -58,34 +61,34 @@ export const LECTURE: readonly LectureLine[] = [
 
 export const SAMPLE_QUESTIONS: Record<Exclude<LanguageCode, "en">, { original: string; english: string }> = {
   fr: {
-    original: "Est-ce que le vaccin peut rendre malade ?",
-    english: "Can the vaccine make you sick?",
+    original: "Pourquoi le miel est-il si sucré ?",
+    english: "Why is honey so sweet?",
   },
   es: {
-    original: "¿La vacuna puede enfermarme?",
-    english: "Can the vaccine make me sick?",
+    original: "¿Por qué la miel es tan dulce?",
+    english: "Why is honey so sweet?",
   },
   yo: {
-    original: "Ṣé àjẹsára lè mú kí ènìyàn ṣàìsàn?",
-    english: "Can the vaccine make a person sick?",
+    original: "Kí ló ṣe jẹ́ pé óyin dun tó bẹ́ẹ̀?",
+    english: "Why is honey so sweet?",
   },
   ha: {
-    original: "Shin rigakafi na iya sa mutum ya yi rashin lafiya?",
-    english: "Can the vaccine make a person unwell?",
+    original: "Me ya sa zuma ya yi zaƙi haka?",
+    english: "Why is honey so sweet?",
   },
   sw: {
-    original: "Je, chanjo inaweza kumfanya mtu awe mgonjwa?",
-    english: "Can the vaccine make a person sick?",
+    original: "Kwa nini asali ni tamu hivyo?",
+    english: "Why is honey so sweet?",
   },
 };
 
 export const SUMMARIES: Record<LanguageCode, string> = {
-  en: "A vaccine shows the body a harmless piece of a virus. The immune system practices on it and remembers. Later, the body already knows how to respond. One explanation can reach every student in their own language.",
-  fr: "Un vaccin montre au corps un fragment inoffensif d'un virus. Le système immunitaire s'entraîne et s'en souvient. Plus tard, le corps sait déjà répondre. Une seule explication peut atteindre chaque élève dans sa langue.",
-  es: "Una vacuna muestra al cuerpo un fragmento inofensivo de un virus. El sistema inmunitario practica y lo recuerda. Después, el cuerpo ya sabe responder. Una sola explicación puede llegar a cada estudiante en su idioma.",
-  yo: "Àjẹsára ń fi ẹ̀yà fáírọ́ọ̀sì tí kò lè fa àìsàn hàn sí ara. Ètò ààbò ara ń ṣe ìdánwò, ó sì rántí. Lẹ́yìn náà, ara ti mọ bí ó ṣe ń dáhùn. Àlàyé kan lè dé ọ̀dọ̀ akẹ́kọ̀ọ́ kọ̀ọ̀kan ní èdè tiwọn.",
-  ha: "Rigakafi yana nuna wa jiki wani ɓangare na ƙwayar cuta mara lahani. Garkuwar jiki tana aiki kuma tana tuna. Daga baya jiki ya san yadda zai mayar da martani. Bayani guda ɗaya na iya isa ga kowane ɗalibi a harshensa.",
-  sw: "Chanjo inaonyesha mwili kipande kisicho na madhara cha virusi. Kinga inafanya mazoezi na inakikumbuka. Baadaye mwili tayari unajua kujibu. Maelezo moja yanaweza kumfikia kila mwanafunzi kwa lugha yake.",
+  en: "Bees visit flowers and collect nectar. They carry it home and fan it with their wings until it thickens into honey. One clear explanation can reach every student in their own language.",
+  fr: "Les abeilles visitent les fleurs et récoltent le nectar. Elles le rapportent à la ruche et l'éventent jusqu'à ce qu'il devienne du miel. Une seule explication peut atteindre chaque élève dans sa langue.",
+  es: "Las abejas visitan las flores y recogen el néctar. Lo llevan a la colmena y lo abanican hasta que se vuelve miel. Una sola explicación puede llegar a cada estudiante en su idioma.",
+  yo: "Àwọn oyin ń lọ sí òdòdò, wọ́n sì ń kó néktà. Wọ́n gbé e lọ sí ilé, wọ́n sì ń fé ẹ̀ títí tí yóò fi di óyin. Àlàyé kan lè dé ọ̀dọ̀ akẹ́kọ̀ọ́ kọ̀ọ̀kan ní èdè tiwọn.",
+  ha: "Ƙudan zuma suna ziyartar furanni suna tara nektar. Suna kai shi gida, suna shakar sa da fiffike har ya zama zuma. Bayani guda ɗaya na iya isa ga kowane ɗalibi a harshensa.",
+  sw: "Nyuki hutembelea maua na kukusanya nekta. Wanabeba nyumbani na kuupeperusha kwa mbawa mpaka unakuwa asali. Maelezo moja yanaweza kumfikia kila mwanafunzi kwa lugha yake.",
 };
 
 export function normalizeLine(value: string): string {

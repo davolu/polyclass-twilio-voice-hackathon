@@ -173,7 +173,7 @@ export function JoinRoom({ code }: { code?: string }) {
           <input
             type="text"
             value={draft}
-            placeholder={language === "en" ? "Can the vaccine make you sick?" : "Ask in your language"}
+            placeholder={language === "en" ? "Why is honey so sweet?" : "Ask in your language"}
             onChange={(event) => setDraft(event.target.value)}
             onKeyDown={(event) => {
               if (event.key === "Enter") {
