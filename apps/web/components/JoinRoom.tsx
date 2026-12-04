@@ -107,6 +107,7 @@ export function JoinRoom({ code }: { code?: string }) {
           Ask the teacher to press Go live, then refresh. You can also listen to the sample from the studio on this
           device, or open the sample recap.
         </p>
+        {desk.error ? <p className="error">{desk.error}</p> : null}
         <div className="stack">
           <Link className="btn btn-primary" href="/">
             Open the studio
@@ -129,6 +130,7 @@ export function JoinRoom({ code }: { code?: string }) {
           Or dial {desk.phoneNumber || "the class number"} and choose by voice or keypad.
         </p>
         <LanguageChips value={language} onChange={setLanguage} counts={desk.counts} />
+        {desk.error ? <p className="error">{desk.error}</p> : null}
       </section>
     );
   }
@@ -149,6 +151,7 @@ export function JoinRoom({ code }: { code?: string }) {
           Change language
         </button>
       </div>
+      {desk.error ? <p className="error">{desk.error}</p> : null}
       <section className="card">
         <Waveform active />
         <p className="spoken">{spoken || "The lesson will appear here in a moment."}</p>

@@ -55,6 +55,26 @@ export async function startServer(config: MediaConfig, providers: Providers = cr
     });
   });
 
+  sockets.on("connection", (ws) => {
+    const alive = ws as WebSocket & { isAlive?: boolean };
+    alive.isAlive = true;
+    alive.on("pong", () => {
+      alive.isAlive = true;
+    });
+  });
+  const heartbeat = setInterval(() => {
+    for (const client of sockets.clients) {
+      const alive = client as WebSocket & { isAlive?: boolean };
+      if (alive.isAlive === false) {
+        alive.terminate();
+        continue;
+      }
+      alive.isAlive = false;
+      alive.ping();
+    }
+  }, 20_000);
+  heartbeat.unref();
+
   await new Promise<void>((resolve) => {
     server.listen(config.port, "0.0.0.0", () => resolve());
   });
@@ -65,6 +85,7 @@ export async function startServer(config: MediaConfig, providers: Providers = cr
     hub,
     close: () =>
       new Promise((resolve, reject) => {
+        clearInterval(heartbeat);
         for (const client of sockets.clients) client.close();
         providers.tts.close?.();
         sockets.close();
@@ -165,7 +186,10 @@ function attachUi(ws: WebSocket, url: URL, req: IncomingMessage, config: MediaCo
       hub.inject(code, event.text);
     }
   });
-  ws.on("close", () => hub.leaveUi(id));
+  ws.on("close", (code) => {
+    logEvent("ui_closed", { code });
+    hub.leaveUi(id);
+  });
 }
 
 function attachMedia(ws: WebSocket, hub: ClassHub): void {

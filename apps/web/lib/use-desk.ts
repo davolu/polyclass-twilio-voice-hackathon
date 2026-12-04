@@ -3,6 +3,7 @@
 import { useSyncExternalStore, useEffect, useRef, useState } from "react";
 import { LECTURE, SAMPLE_CLASS_TITLE, base64ToPcm16, emptyCounts, isLanguageCode } from "@polyclass/shared";
 import type { ClassQuestion, ClassRecap, LanguageCode, ServerEvent, TranscriptLine } from "@polyclass/shared";
+import { MEDIA_UNREACHABLE, unreachableAfter } from "./connection";
 import { pcm16ToBase64, startTeacherMic, type MicCapture } from "./mic";
 import {
   MEDIA_WS_URL,
@@ -49,6 +50,7 @@ export function useDesk(role: "teacher" | "student" = "student"): Desk {
   const [remoteDesk, setRemoteDesk] = useState<RemoteSlice>(emptyRemote);
   const socket = useRef<WebSocket | null>(null);
   const codeRef = useRef<string | null>(null);
+  const session = useRef<LiveSession>({});
 
   useEffect(() => {
     hydrateRoom();
@@ -57,16 +59,74 @@ export function useDesk(role: "teacher" | "student" = "student"): Desk {
 
   useEffect(() => {
     if (!remote) return;
-    const ws = new WebSocket(MEDIA_WS_URL);
-    socket.current = ws;
-    ws.onopen = () => setRemoteDesk((current) => ({ ...current, connected: true, error: null }));
-    ws.onclose = () => setRemoteDesk((current) => ({ ...current, connected: false }));
-    ws.onerror = () => setRemoteDesk((current) => ({ ...current, error: "The media server is not reachable." }));
-    ws.onmessage = (event) => {
-      const message = JSON.parse(String(event.data)) as ServerEvent;
-      setRemoteDesk((current) => reduceRemote(current, message));
+    let stopped = false;
+    let generation = 0;
+    let attempts = 0;
+    let retry: number | undefined;
+    const clearRetry = () => {
+      if (retry !== undefined) window.clearTimeout(retry);
+      retry = undefined;
     };
-    return () => ws.close();
+    const connect = () => {
+      if (stopped) return;
+      const mine = ++generation;
+      const ws = new WebSocket(MEDIA_WS_URL);
+      socket.current = ws;
+      ws.onopen = () => {
+        if (stopped || mine !== generation) return;
+        attempts = 0;
+        setRemoteDesk((current) => ({
+          ...current,
+          connected: true,
+          error: current.error === MEDIA_UNREACHABLE ? null : current.error,
+        }));
+        const saved = session.current;
+        if (saved.title) ws.send(JSON.stringify({ type: "start", title: saved.title }));
+        else if (saved.listen) ws.send(JSON.stringify({ type: "listen", ...saved.listen }));
+      };
+      ws.onmessage = (event) => {
+        if (stopped || mine !== generation) return;
+        let message: ServerEvent;
+        try {
+          message = JSON.parse(String(event.data)) as ServerEvent;
+        } catch {
+          return;
+        }
+        setRemoteDesk((current) => {
+          const next = reduceRemote(current, message);
+          if (ws.readyState === WebSocket.OPEN && next.error === MEDIA_UNREACHABLE) {
+            return { ...next, error: null, connected: true };
+          }
+          return next.connected ? next : { ...next, connected: true };
+        });
+      };
+      // The browser gives this event no status. It also fires while transcripts
+      // are still arriving, so a real drop is decided in onclose.
+      ws.onerror = () => undefined;
+      ws.onclose = () => {
+        if (stopped || mine !== generation) return;
+        if (socket.current === ws) socket.current = null;
+        attempts += 1;
+        const notice = unreachableAfter(attempts);
+        setRemoteDesk((current) => ({
+          ...current,
+          connected: false,
+          error: notice ?? (current.error === MEDIA_UNREACHABLE ? null : current.error),
+        }));
+        clearRetry();
+        const delay = Math.min(8000, 400 * 2 ** Math.min(attempts - 1, 4));
+        retry = window.setTimeout(connect, delay);
+      };
+    };
+    connect();
+    return () => {
+      stopped = true;
+      generation += 1;
+      clearRetry();
+      const ws = socket.current;
+      socket.current = null;
+      ws?.close();
+    };
   }, [remote]);
 
   useEffect(() => {
@@ -153,17 +213,25 @@ export function useDesk(role: "teacher" | "student" = "student"): Desk {
     recap: remoteDesk.recap,
     error: remoteDesk.error,
     connected: remoteDesk.connected,
-    start: (title) => send(socket.current, { type: "start", title }),
-    end: () => send(socket.current, { type: "end" }),
+    start: (title) => {
+      session.current = { title };
+      send(socket.current, { type: "start", title });
+    },
+    end: () => {
+      session.current = {};
+      send(socket.current, { type: "end" });
+    },
     listen: (language, phone) => {
       const code = codeRef.current;
       if (!code) return;
+      session.current = { listen: { code, language, phone } };
       send(socket.current, { type: "listen", code, language, phone });
     },
     ask: (_language, text) => send(socket.current, { type: "question", text: text?.trim() || "" }),
     savePhone: (language, phone) => {
       const code = codeRef.current;
       if (!code) return false;
+      session.current = { listen: { code, language, phone } };
       send(socket.current, { type: "listen", code, language, phone });
       return true;
     },
@@ -184,6 +252,11 @@ type RemoteSlice = {
   recap: ClassRecap | null;
   error: string | null;
   connected: boolean;
+};
+
+type LiveSession = {
+  title?: string;
+  listen?: { code: string; language: LanguageCode; phone?: string };
 };
 
 const emptyRemote: RemoteSlice = {

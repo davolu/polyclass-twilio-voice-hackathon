@@ -17,8 +17,9 @@ const url = args.get("--url") || process.env.MEDIA_WS_URL;
 const wavPath = args.get("--wav");
 const frenchWav = args.get("--wav-fr");
 const listeners = (args.get("--listeners") || "fr,es,yo").split(",").map((item) => item.trim()).filter(Boolean);
+const holdSeconds = Number(args.get("--hold-seconds") || "0");
 if (!url || !wavPath) {
-  console.error("Usage: node scripts/live-audio.mjs --url wss://host/ws/ui --wav speech.wav [--wav-fr french.wav] [--listeners fr,es,yo]");
+  console.error("Usage: node scripts/live-audio.mjs --url wss://host/ws/ui --wav speech.wav [--wav-fr french.wav] [--listeners fr,es,yo] [--hold-seconds 120]");
   process.exit(1);
 }
 
@@ -27,6 +28,7 @@ const englishCase = await runCase({
   wav: readWav(wavPath),
   listeners,
   label: "english-teacher",
+  holdSeconds,
 });
 let frenchCase = { ok: true, problems: [] };
 if (frenchWav) {
@@ -40,7 +42,7 @@ if (frenchWav) {
 }
 if (!englishCase.ok || !frenchCase.ok) process.exit(1);
 
-async function runCase({ url: socketUrl, wav, listeners: languages, label, allowEnglish = false }) {
+async function runCase({ url: socketUrl, wav, listeners: languages, label, allowEnglish = false, holdSeconds = 0 }) {
   console.log(JSON.stringify({ event: "wav", label, sampleRate: wav.sampleRate, samples: wav.pcm.length, listeners: languages }));
   const teacher = new WebSocket(socketUrl, { headers: { Origin: "https://polyclass.vercel.app" } });
   const teacherEvents = [];
@@ -109,9 +111,30 @@ async function runCase({ url: socketUrl, wav, listeners: languages, label, allow
     }
     if (lines.length === 0 || audioBytes === 0) problems.push(`${item.language}:missing`);
     report[item.language] = { sentences: lines, audioBytes };
-    item.student.close();
   }
-  teacher.send(JSON.stringify({ type: "end" }));
+  if (holdSeconds > 0 && problems.length === 0) {
+    const until = Date.now() + holdSeconds * 1000;
+    let logged = 0;
+    while (Date.now() < until) {
+      if (teacher.readyState !== WebSocket.OPEN) problems.push("teacher:closed");
+      for (const item of students) {
+        if (item.student.readyState !== WebSocket.OPEN) problems.push(`${item.language}:closed`);
+        const studentError = item.events.find((event) => event.type === "error");
+        if (studentError) problems.push(`${item.language}:${studentError.message}`);
+      }
+      const failure = teacherEvents.find((event) => event.type === "error");
+      if (failure) problems.push(`teacher:${failure.message}`);
+      if (problems.length > 0) break;
+      const left = Math.round((until - Date.now()) / 1000);
+      if (left % 30 === 0 && left !== logged) {
+        logged = left;
+        console.log(JSON.stringify({ event: "hold", label, secondsLeft: left }));
+      }
+      await new Promise((resolve) => setTimeout(resolve, 1000));
+    }
+  }
+  for (const item of students) item.student.close();
+  if (teacher.readyState === WebSocket.OPEN) teacher.send(JSON.stringify({ type: "end" }));
   await waitFor(teacherEvents, (event) => event.type === "ended" || event.type === "error", 8000).catch(() => undefined);
   teacher.close();
   console.log(JSON.stringify({ event: "result", label, report, problems }));
