@@ -55,22 +55,12 @@ export async function startServer(config: MediaConfig, providers: Providers = cr
     });
   });
 
-  sockets.on("connection", (ws) => {
-    const alive = ws as WebSocket & { isAlive?: boolean };
-    alive.isAlive = true;
-    alive.on("pong", () => {
-      alive.isAlive = true;
-    });
-  });
+  // Ping keeps proxies and mobile networks from idling the socket out.
+  // Do not close when a pong is missing: the edge proxy may not forward it,
+  // and a working class was cut off that way.
   const heartbeat = setInterval(() => {
     for (const client of sockets.clients) {
-      const alive = client as WebSocket & { isAlive?: boolean };
-      if (alive.isAlive === false) {
-        alive.terminate();
-        continue;
-      }
-      alive.isAlive = false;
-      alive.ping();
+      if (client.readyState === client.OPEN) client.ping();
     }
   }, 20_000);
   heartbeat.unref();
