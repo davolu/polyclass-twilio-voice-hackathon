@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { describe, it, mock } from "node:test";
 import type { LanguageCode } from "@polyclass/shared";
 import { TTS_MODEL_V3_CONVERSATIONAL, TTS_MODEL_V4_TURBO } from "@polyclass/shared";
 import { LecturePipeline } from "../src/pipeline.js";
@@ -11,11 +11,14 @@ import { sanitizeTranslation } from "../src/translation-guard.js";
 class ScriptedStt implements SttProvider {
   handlers: SttHandlers | null = null;
   commits = 0;
+  silenceFrames = 0;
 
   open(handlers: SttHandlers) {
     this.handlers = handlers;
     return {
-      sendPcm: () => undefined,
+      sendPcm: (pcm: Int16Array) => {
+        if (pcm.length > 0) this.silenceFrames += 1;
+      },
       commit: () => {
         this.commits += 1;
       },
@@ -153,6 +156,97 @@ describe("every listener language", () => {
     assert.equal(translations.some((call) => call.source === "fr" && call.target === "fr"), false);
     assert.equal(tts.calls.filter((call) => call.language === "fr" && call.text === french).length, 1);
     assert.equal(tts.calls.filter((call) => call.language === "en" && call.text.startsWith("(en)")).length, 1);
+  });
+});
+
+describe("pause commits", () => {
+  it("commits once when the same partial is repeated during silence", () => {
+    mock.timers.enable({ apis: ["setTimeout"] });
+    const stt = new ScriptedStt();
+    const pipeline = new LecturePipeline({
+      stt,
+      tts: new MockTts(),
+      translator: new MockTranslator(),
+      voiceId: "clone",
+      activeLanguages: () => ["fr"],
+      onPartial: () => undefined,
+      onLine: () => undefined,
+      onAudio: () => undefined,
+    });
+    try {
+      pipeline.start();
+      const text = "Bees visit flowers and collect nectar.";
+      stt.partial(text);
+      mock.timers.tick(400);
+      stt.partial(text);
+      stt.partial("bees visit flowers and collect nectar");
+      stt.partial(`${text} `);
+      mock.timers.tick(600);
+      assert.equal(stt.commits, 0);
+      mock.timers.tick(200);
+      assert.equal(stt.commits, 1);
+      mock.timers.tick(5_000);
+      assert.equal(stt.commits, 1);
+    } finally {
+      pipeline.close();
+      mock.timers.reset();
+    }
+  });
+
+  it("commits a continuous run of new words within ten seconds", () => {
+    mock.timers.enable({ apis: ["setTimeout"] });
+    const stt = new ScriptedStt();
+    const pipeline = new LecturePipeline({
+      stt,
+      tts: new MockTts(),
+      translator: new MockTranslator(),
+      voiceId: "clone",
+      activeLanguages: () => ["fr"],
+      onPartial: () => undefined,
+      onLine: () => undefined,
+      onAudio: () => undefined,
+    });
+    try {
+      pipeline.start();
+      stt.partial("Bees visit one flower");
+      for (let i = 1; i <= 10; i += 1) {
+        mock.timers.tick(1_000);
+        stt.partial(`Bees visit ${i + 1} flowers and collect more nectar`);
+      }
+      assert.equal(stt.commits, 1);
+    } finally {
+      pipeline.close();
+      mock.timers.reset();
+    }
+  });
+
+  it("sends silence when no teacher audio arrives so Scribe stays open", () => {
+    mock.timers.enable({ apis: ["setInterval", "Date"] });
+    const stt = new ScriptedStt();
+    const pipeline = new LecturePipeline({
+      stt,
+      tts: new MockTts(),
+      translator: new MockTranslator(),
+      voiceId: "clone",
+      activeLanguages: () => ["fr"],
+      onPartial: () => undefined,
+      onLine: () => undefined,
+      onAudio: () => undefined,
+    });
+    try {
+      pipeline.start();
+      mock.timers.tick(9_000);
+      assert.equal(stt.silenceFrames, 0);
+      mock.timers.tick(2_000);
+      assert.equal(stt.silenceFrames, 1);
+      pipeline.pushPcm(new Int16Array(320), 16_000);
+      const afterSpeech = stt.silenceFrames;
+      mock.timers.tick(9_000);
+      assert.equal(stt.silenceFrames, afterSpeech);
+    } finally {
+      pipeline.close();
+      mock.timers.reset();
+    }
   });
 });
 

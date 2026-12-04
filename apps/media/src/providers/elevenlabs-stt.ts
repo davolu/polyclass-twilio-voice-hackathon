@@ -23,61 +23,22 @@ export class ElevenLabsStt implements SttProvider {
   constructor(private readonly options: { apiKey: string; model: string }) {}
 
   open(handlers: SttHandlers): SttSession {
-    const url = new URL(SCRIBE_REALTIME_URL);
-    url.searchParams.set("model_id", this.options.model);
-    url.searchParams.set("include_language_detection", "true");
-    url.searchParams.set("commit_strategy", "manual");
-    if (handlers.language && handlers.language !== "auto") {
-      url.searchParams.set("language_code", handlers.language);
-    }
-    const ws = new WebSocket(url, { headers: { "xi-api-key": this.options.apiKey } });
+    let closed = false;
+    let generation = 0;
+    let failures = 0;
+    let announced = false;
+    let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+    let ws: WebSocket | null = null;
     let open = false;
     const queued: string[] = [];
+    let pending = new Int16Array(0);
+    let sampleRate = 16_000;
+
     const send = (payload: unknown) => {
       const raw = JSON.stringify(payload);
-      if (open && ws.readyState === WebSocket.OPEN) ws.send(raw);
+      if (open && ws && ws.readyState === WebSocket.OPEN) ws.send(raw);
       else queued.push(raw);
     };
-
-    ws.on("open", () => {
-      open = true;
-      logEvent("stt_connected", { model: this.options.model, language: handlers.language });
-      for (const raw of queued) ws.send(raw);
-      queued.length = 0;
-    });
-    ws.on("message", (data) => {
-      let message: ScribeMessage;
-      try {
-        message = JSON.parse(data.toString()) as ScribeMessage;
-      } catch {
-        return;
-      }
-      if (message.message_type === "partial_transcript" && message.text) {
-        handlers.onPartial(message.text, message.language_code);
-      }
-      if (
-        (message.message_type === "committed_transcript" ||
-          message.message_type === "final_transcript" ||
-          message.message_type === "committed_transcript_with_timestamps") &&
-        message.text
-      ) {
-        handlers.onCommitted(message.text, message.language_code);
-      }
-      if (message.message_type === "error" || message.message_type === "auth_error" || message.error) {
-        const detail = message.error || message.message || message.message_type || "Scribe error";
-        handlers.onError?.(new Error(`STT error: ${detail}`));
-      }
-    });
-    ws.on("error", (error) => {
-      const detail = error instanceof Error ? error.message : String(error);
-      handlers.onError?.(new Error(`STT error: ${detail}`));
-    });
-    ws.on("close", (code) => {
-      if (!open) handlers.onError?.(new Error(`STT error: Scribe closed before the session started (${code})`));
-    });
-
-    let pending = new Int16Array(0);
-    let sampleRate = 8000;
     const flush = (commit: boolean) => {
       // Scribe realtime rejects a bare `{ message_type: "commit" }`. Commit by
       // flagging the next audio chunk. A short silence frame covers a commit
@@ -92,6 +53,78 @@ export class ElevenLabsStt implements SttProvider {
         sample_rate: sampleRate,
       });
     };
+    const connect = () => {
+      if (closed) return;
+      const mine = ++generation;
+      open = false;
+      const url = new URL(SCRIBE_REALTIME_URL);
+      url.searchParams.set("model_id", this.options.model);
+      url.searchParams.set("include_language_detection", "true");
+      url.searchParams.set("commit_strategy", "manual");
+      if (handlers.language && handlers.language !== "auto") {
+        url.searchParams.set("language_code", handlers.language);
+      }
+      const socket = new WebSocket(url, { headers: { "xi-api-key": this.options.apiKey } });
+      ws = socket;
+      let thisOpened = false;
+      socket.on("open", () => {
+        if (mine !== generation || closed) return;
+        thisOpened = true;
+        open = true;
+        failures = 0;
+        logEvent("stt_connected", { model: this.options.model, language: handlers.language });
+        for (const raw of queued) socket.send(raw);
+        queued.length = 0;
+      });
+      socket.on("message", (data) => {
+        if (mine !== generation) return;
+        let message: ScribeMessage;
+        try {
+          message = JSON.parse(data.toString()) as ScribeMessage;
+        } catch {
+          return;
+        }
+        if (message.message_type === "partial_transcript" && message.text) {
+          handlers.onPartial(message.text, message.language_code);
+        }
+        if (
+          (message.message_type === "committed_transcript" ||
+            message.message_type === "final_transcript" ||
+            message.message_type === "committed_transcript_with_timestamps") &&
+          message.text
+        ) {
+          handlers.onCommitted(message.text, message.language_code);
+        }
+        if (message.message_type === "error" || message.message_type === "auth_error" || message.error) {
+          const detail = message.error || message.message || message.message_type || "Scribe error";
+          if (message.message_type === "auth_error") closed = true;
+          handlers.onError?.(new Error(`STT error: ${detail}`));
+        }
+      });
+      socket.on("error", (error) => {
+        if (mine !== generation) return;
+        const detail = error instanceof Error ? error.message : String(error);
+        handlers.onError?.(new Error(`STT error: ${detail}`));
+      });
+      socket.on("close", (code) => {
+        if (mine !== generation || closed) return;
+        open = false;
+        failures += 1;
+        if (!thisOpened && !announced) {
+          announced = true;
+          handlers.onError?.(new Error(`STT error: Scribe closed before the session started (${code})`));
+        }
+        if (failures > 8) {
+          handlers.onError?.(new Error(`STT error: Scribe stayed closed (${code})`));
+          return;
+        }
+        logEvent("stt_reconnect", { code, attempt: failures });
+        const delay = Math.min(5_000, 400 * failures);
+        reconnectTimer = setTimeout(() => connect(), delay);
+        reconnectTimer.unref?.();
+      });
+    };
+    connect();
 
     return {
       sendPcm(pcm, rate) {
@@ -106,7 +139,10 @@ export class ElevenLabsStt implements SttProvider {
         flush(true);
       },
       close() {
-        ws.close();
+        closed = true;
+        if (reconnectTimer) clearTimeout(reconnectTimer);
+        generation += 1;
+        ws?.close();
       },
     };
   }
